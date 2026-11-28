@@ -28,7 +28,13 @@ function createChorusTiles(T) {
     ['516f80','739097','93a8a0','405969'],
     ['ffe897','fff2ba','fff9d1','eac177'],
     ['b1a4df','c2b5e6','d6c9f6','9685bf'],
-    ['c9c5a4','e1d9b6','f3e9cc','999f93']
+    ['c9c5a4','e1d9b6','f3e9cc','999f93'],
+    ['398d91','60b8b0','b2e1c8','296b79'], // standing-seam verdigris
+    ['c3704c','e59962','ffc189','975754'], // hammered copper
+    ['346180','4b86a5','b7dbe0','294e70'], // fired cobalt and white slip
+    ['907eb9','af92cf','e5b9e1','637f72'], // lavender planted in rows
+    ['92d2c3','bce8cf','e6f5ce','598f94'], // mint panes
+    ['d65d60','ed8070','ffd49b','ae4c5e']  // woven pennants
   ].map(p=>p.map(hex=>parseInt(hex,16)));
   const res=16, layers=palettes.length*8, data=new Uint8Array(res*res*layers*4);
   function noise(seed){let n=seed|0;return ()=>{n=(Math.imul(n,1664525)+1013904223)|0;return (n>>>0)/4294967296;};}
@@ -75,6 +81,21 @@ function createChorusTiles(T) {
     }else if(id===15||id===16){
       if(top){patches(5,5,1,p[1]);patches(3,2,1,p[2]);}
       else{patches(9,2,7,p[1]);patches(5,1,6,p[2]);}
+    }else if(id===25||id===26){
+      patches(9,5,3,p[1]);patches(4,4,2,p[0]);
+      fill(0,0,1,16,p[3]);fill(1,0,1,16,p[1]);fill(2,2+v,14,1,p[3]);fill(4,3+v,7,1,p[2]);
+    }else if(id===27){
+      fill(0,0,16,1,p[3]);fill(0,0,1,16,p[3]);
+      for(let j=-3;j<=3;j++){const w=3-Math.abs(j);fill(8-w,8+j,w*2+1,1,p[Math.abs(j)===3?2:1]);}
+      fill(7,7,3,3,p[2]);fill(2,13,2,1,p[1]);
+    }else if(id===28){
+      patches(10,3,3,p[3]);
+      for(let j=0;j<15;j++){const x=rand()*16|0,y=rand()*16|0;fill(x,y,1,3,p[1]);fill(x,y+2,2,1,p[2]);}
+    }else if(id===29){
+      fill(0,0,16,1,p[3]);fill(0,0,1,16,p[3]);
+      for(let j=0;j<16;j++){fill(j-4,j,2,1,p[1]);fill(j-8,j,1,1,p[2]);}
+    }else if(id===30){
+      patches(8,1,5,p[1]);fill(1,0,1,16,p[2]);fill(14,0,1,16,p[2]);fill(3,1,11,1,p[1]);
     }else if(id===24){
       patches(12,3,2,p[1]);
       for(let j=0;j<5;j++){

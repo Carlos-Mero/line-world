@@ -56,6 +56,7 @@ function createChorusFilm(T,renderer,timeline) {
   const garden=createChorusGarden(T);
   const lines=createConstructionLines(T);
   const u={
+    wheel:{value:createGardenWheel(T)},wheelCentre:{value:new T.Vector3(21,-3.5,12.5)},
     blocks:{value:garden.cells},bricks:{value:garden.bricks},micro:{value:garden.micro},tiles:{value:createChorusTiles(T)},
     low:{value:garden.origin},extent:{value:garden.size},res:{value:new T.Vector2()},
     eye:{value:new T.Vector3()},aim:{value:new T.Vector3()},age:{value:0},seedDepth:{value:0},
@@ -71,7 +72,8 @@ function createChorusFilm(T,renderer,timeline) {
       in vec3 position;void main(){gl_Position=vec4(position.xy,0.,1.);}`,
     fragmentShader:`precision highp float;precision highp int;
     precision highp sampler3D;precision highp sampler2DArray;
-    uniform sampler3D blocks,bricks,micro;
+    uniform sampler3D blocks,bricks,micro,wheel;
+    uniform vec3 wheelCentre;
     uniform sampler2DArray tiles;
     uniform vec3 low,extent,eye,aim;
     uniform vec2 res;
@@ -89,6 +91,10 @@ function createChorusFilm(T,renderer,timeline) {
       vec3 pigment=tileAt(h,p,px);
       float toon=dot(h.n,vec3(-.32,.78,.39));
       vec3 base=pigment*mix(.86,1.04,.5+.5*toon);
+      if(lit<.999){
+        Hit canopy=trace(p+h.n*.007,normalize(vec3(-.32,.84,.31)),false);
+        base*=mix(vec3(.67,.75,.79),vec3(1.),smoothstep(.04,7.,canopy.t));
+      }
       if(lit<=0.)return base;
       return mix(base,displayRGB(surfaceRadiance(h,p,rd,px)),lit);
     }
@@ -200,7 +206,7 @@ function createChorusFilm(T,renderer,timeline) {
       bool seed=false;float seedPaper=1.;
       if(h.mat!=0){
         float zEye=h.t*dot(rd,forward);
-        gl_FragDepth=140./139.9-(14./139.9)/max(.1,zEye);
+        gl_FragDepth=220./219.9-(22./219.9)/max(.1,zEye);
         vec3 p=eye+rd*h.t;
         float px=max(.00025,2.*lens*h.t/res.y/max(.2,abs(dot(h.n,rd))));
         vec2 uvFace=projectFace(p-low,h.n);
@@ -209,6 +215,10 @@ function createChorusFilm(T,renderer,timeline) {
         vec2 dv=projectFace(up-rd*(dot(up,h.n)/incidence),h.n);
         vec2 pixel=sqrt(du*du+dv*dv)*(2.*lens*h.t/res.y)*dot(rd,forward);
         float edge=edgeInk(uvFace,pixel,.005);
+        if(h.cell.x<0){
+          vec3 wp=wheelLocal(p-wheelCentre),wn=wheelLocal(h.n);
+          edge=edgeInk(projectFace(wp*2.+.5,wn),pixel*2.,.009);
+        }
         if(h.growth<0.)edge=edgeInk(uvFace*4.,pixel*4.,.008)*.54;
         float chalk=.931+.058*h.n.y-.055*h.n.x+.036*h.n.z;
         // A short visibility ray separates overhangs, reveals and footings in the unpainted model.
@@ -222,7 +232,7 @@ function createChorusFilm(T,renderer,timeline) {
         vec3 paper=mix(vec3(chalk),mix(vec3(.44,.46,.48),ink,closeUp),edge*(.88+.12*closeUp));
         if(colour>.001){
           vec3 pigment=water(h.mat)?waterSurface(h,p,rd,px,lit):sunlit(h,p,rd,px,lit);
-          float haze=smoothstep(56.,105.,h.t)*(.115+.075*lit);
+          float haze=smoothstep(88.,164.,h.t)*(.135+.095*lit);
           pigment=mix(pigment,skyColour(rd,lit),haze);
           result=mix(paper,pigment,colour);
         }else result=paper;
@@ -238,7 +248,7 @@ function createChorusFilm(T,renderer,timeline) {
       result+=vec3(.14,.105,.055)*exp(-abs(ray)*28.);
       frag=vec4(clamp(result,0.,1.)*fade,1.);
     }`});
-  const scene=new T.Scene(),camera=new T.PerspectiveCamera(35,16/9,.1,140),quad=new T.Mesh(new T.PlaneGeometry(2,2),material);
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(35,16/9,.1,220),quad=new T.Mesh(new T.PlaneGeometry(2,2),material);
   quad.frustumCulled=false;scene.add(quad);
   const breeze=createGardenBreeze(T,u);scene.add(breeze);
   function draw(t,w,h){
@@ -262,11 +272,11 @@ function createChorusFilm(T,renderer,timeline) {
     const hold=ramp(t,world,end);
     // An exponential dolly lets the first neighbouring cubes read at their own
     // scale before the camera clears the whole island chain.
-    const distance=initialDistance*Math.exp(2.89*pull+.042*hold);
+    const distance=initialDistance*Math.exp(3.34*pull+.054*hold);
     const cadence=ramp(t,cues[5].start-first.start,last+.08);
-    const angle=.55*turnAmount-.39*pull+.34*hold+.035*cadence;
-    const tilt=.32*turnAmount+.039*pull-.052*hold;
-    aim.set(.80*pull,.18*pull,-1.4*pull);
+    const angle=.55*turnAmount-.76*pull+.40*hold+.025*cadence;
+    const tilt=.32*turnAmount+.078*pull-.084*hold;
+    aim.set(.60*pull,(11.4-1.0*hold)*pull,-8.7*pull);
     eye.set(aim.x+distance*Math.sin(angle)*Math.cos(tilt),aim.y+distance*Math.sin(tilt),
       aim.z+distance*Math.cos(angle)*Math.cos(tilt));
     const growing=Math.max(0,Math.min(1,(t-growth)/(world-growth)));
@@ -274,7 +284,9 @@ function createChorusFilm(T,renderer,timeline) {
     if(t>=world)u.front.value=258;
     u.colourSweep.value=-.20+1.40*ramp(t,colour-.06,seen+.13);
     u.lightSweep.value=-.20+1.40*ramp(t,relight,light+.12);
-    if(t>=seen && u.fade.value>0)lightCache.prepare(t>=relight);
+    // Accumulate the larger garden's diffuse atlas during the drawing and
+    // colour passes. A direct seek to the relight still completes it immediately.
+    if(t>=growth && u.fade.value>0)lightCache.prepare(t>=relight);
     camera.position.copy(eye);camera.aspect=w/h;camera.lookAt(aim);camera.updateProjectionMatrix();
     u.lineCount.value=u.mode.value>0 && u.front.value<50
       ? lines.update(camera,h,u.seedDepth.value,Math.min(u.front.value*.17,6.8)) : 0;
@@ -282,7 +294,11 @@ function createChorusFilm(T,renderer,timeline) {
     renderer.setRenderTarget(null);renderer.render(scene,camera);
     return u.fade.value;
   }
-  return {draw,dispose:()=>lightCache.dispose()};
+  return {draw,dispose(){
+    breeze.geometry.dispose();breeze.material.dispose();quad.geometry.dispose();material.dispose();
+    for(const tex of [u.wheel.value,garden.micro,garden.cells,garden.bricks,u.tiles.value])tex.dispose();
+    lightCache.dispose();
+  }};
 }
 
 // Blossoms in the breeze and spray at the three falls use the primary ray
@@ -300,7 +316,16 @@ function createGardenBreeze(T,u){
   }
   scatter(-19,10,-4,33,0);scatter(10,6,-3,24,0);
   scatter(2,-11,9,27,1);scatter(17.5,-7,-3,17,1);scatter(-18,-3,2,10,1);
-  scatter(-2,1,3,12,2);
+  scatter(-2,1,3,12,2);scatter(-36,5,3,19,0);scatter(-35,-3,-4,21,1);
+  scatter(25,-8,11,18,1);scatter(5.5,.05,1,9,1);scatter(47,14,-23,13,0);
+  // Two small flights of swifts provide a moving scale reference between the
+  // roofs. Staggered positions leave enough sky for each wing beat to read.
+  for(const [x,y,z,n] of [[-47,21,-17,5],[8,25,-37,3]]){
+    for(let i=0;i<n;i++){
+      points.push(x-i*1.45,y+Math.abs(i-2)*.65,z-i*1.23);
+      seeds.push(random(),random(),3);
+    }
+  }
   const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(points,3));
   geometry.setAttribute('seed',new T.Float32BufferAttribute(seeds,3));
   const material=new T.RawShaderMaterial({glslVersion:T.GLSL3,uniforms:u,transparent:true,depthWrite:false,
@@ -317,14 +342,18 @@ function createGardenBreeze(T,u){
         }else if(kind<1.5){
           p+=vec3((seed.y-.5)*3.8*cycle,.5-3.*cycle*cycle,1.8*cycle);
           size=.11+.20*cycle;
-        }else{
+        }else if(kind<2.5){
           p+=vec3(sin(spin)*.7,1.6*cycle,cos(spin)*.45);
           size=.14+.12*seed.y;
+        }else{
+          float t=age-10.;
+          p+=vec3(2.58*t,.20*t+.48*sin(t*1.8+seed.y),-1.12*t);
+          spin=sin(age*8.2+seed.x*6.28);size=1.2+.22*seed.y;
         }
         vec4 mv=modelViewMatrix*vec4(p,1.);
         gl_Position=projectionMatrix*mv;
         gl_PointSize=clamp(size*res.y/(.6306*max(1.,-mv.z)),1.,24.);
-        fleck=vec4(kind,spin,sin(cycle*3.14159),seed.y);
+        fleck=vec4(kind,spin,kind>2.5?1.:sin(cycle*3.14159),seed.y);
       }`,
     fragmentShader:`precision highp float;
       uniform vec2 res;uniform float colourSweep,lightSweep,fade;in vec4 fleck;out vec4 pixel;
@@ -332,7 +361,7 @@ function createGardenBreeze(T,u){
         vec2 uv=gl_FragCoord.xy/res,p=gl_PointCoord-.5;
         float reveal=1.-smoothstep(colourSweep-.054,colourSweep+.054,uv.x+.14*(uv.y-.5));
         float lit=1.-smoothstep(lightSweep-.05,lightSweep+.05,1.-uv.x+.20*(uv.y-.5));
-        float sn=sin(fleck.y),cs=cos(fleck.y);p=mat2(cs,-sn,sn,cs)*p;
+        float sn=sin(fleck.y),cs=cos(fleck.y);if(fleck.x<2.5)p=mat2(cs,-sn,sn,cs)*p;
         float d;vec3 colour;
         if(fleck.x<.5){
           p.x*=1.3+.8*abs(sn);
@@ -340,9 +369,14 @@ function createGardenBreeze(T,u){
           colour=mix(vec3(.98,.64,.69),vec3(1.,.90,.79),step(0.,p.x));
         }else if(fleck.x<1.5){
           d=1.-smoothstep(.27,.48,abs(p.x)+abs(p.y));colour=vec3(.87,.97,.94);
-        }else{
+        }else if(fleck.x<2.5){
           d=1.-smoothstep(.04,.13,min(abs(p.x),abs(p.y))+.20*max(abs(p.x),abs(p.y)));
           colour=vec3(1.,.94,.68);reveal*=lit;
+        }else{
+          float span=abs(p.x),centre=span*(.27+.64*fleck.y)-.75*span*span;
+          float wing=abs(p.y-centre)/max(.012,.090-.17*span);
+          d=(1.-smoothstep(.65,1.4,wing))*(1.-smoothstep(.40,.50,span));
+          colour=mix(vec3(.18,.35,.40),vec3(.96,.87,.66),smoothstep(.0,.07,p.y-centre));
         }
         pixel=vec4(colour*fade,d*reveal*fleck.z*.89);
       }`});

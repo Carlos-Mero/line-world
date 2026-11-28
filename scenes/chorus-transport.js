@@ -29,11 +29,44 @@ const gardenRayScene = `
       }
       return miss();
     }
+    // Clip to the swept bounds in world space before entering the moving
+    // lattice. Distances are in world units, so wheel and terrain hits compete.
+    vec3 wheelLocal(vec3 d){
+      float phase=.62*age,c=cos(phase),s=sin(phase);
+      return vec3(c*d.x-s*d.y,s*d.x+c*d.y,d.z);
+    }
+    vec3 wheelWorldNormal(vec3 n){
+      float phase=.62*age,c=cos(phase),s=sin(phase);
+      return vec3(c*n.x+s*n.y,-s*n.x+c*n.y,n.z);
+    }
+    Hit mill(vec3 ro,vec3 rd,vec3 inv){
+      if(front<130.)return miss();
+      vec3 n,r=ro-wheelCentre;
+      vec2 bound=box(r,inv,vec3(-4.85,-4.85,-1.75),vec3(4.85,4.85,1.75),n);
+      if(bound.y<=max(0.,bound.x))return miss();
+      vec3 dim=vec3(textureSize(wheel,0)),halfSize=dim*.25;
+      vec3 o=wheelLocal(r)+halfSize,d=wheelLocal(rd),reciprocal=1./safeDir(d);
+      vec2 span=box(o,reciprocal,vec3(0),halfSize*2.,n);
+      float t=max(.0,span.x)+.0004;
+      for(int i=0;i<48;i++){
+        if(t>=span.y)break;
+        vec3 p=(o+t*d)*2.;ivec3 cell=ivec3(floor(p));
+        if(any(lessThan(cell,ivec3(0)))||any(greaterThanEqual(cell,ivec3(dim))))break;
+        int mat=int(texelFetch(wheel,cell,0).r*255.+.5);
+        if(mat!=0 && (front>164. || 130.+length(p.xy-dim.xy*.5)*3.6<=front))
+          return Hit(t,wheelWorldNormal(n),ivec3(-1),mat,(cell.x+cell.y)%4,1.);
+        vec3 travel=(floor(p)+step(vec3(0),reciprocal)-p)*reciprocal*.5;
+        vec3 side=firstAxis(travel);t+=max(.00001,dot(travel,side))+.0004;n=-sign(reciprocal)*side;
+      }
+      return miss();
+    }
     Hit trace(vec3 ro,vec3 rd,bool secondary){
       vec3 inv=1./safeDir(rd),n,absolute=sign(inv);
       vec2 clip=box(ro,inv,low,low+extent,n);
+      Hit rotating=mill(ro,rd,inv);
+      clip.y=min(clip.y,rotating.t);
       float t=max(clip.x,0.)+.0004;
-      for(int it=0;it<176;it++){
+      for(int it=0;it<256;it++){
         if(t>=clip.y)break;
         vec3 p=ro+rd*t-low;ivec3 i=ivec3(floor(p));
         if(any(lessThan(i,ivec3(0)))||any(greaterThanEqual(i,ivec3(extent))))break;
@@ -45,7 +78,7 @@ const gardenRayScene = `
           ivec4 voxel=ivec4(floor(texelFetch(blocks,i,0)*255.+.5));
           if(voxel.r==250 && float(voxel.g)+4.<=front){
             Hit d=detailHit(ro,rd,inv,t,n,i,voxel.b+voxel.a*256,secondary);
-            if(d.mat!=0)return d;
+            if(d.mat!=0){if(d.t<rotating.t)return d;return rotating;}
           }else if(voxel.r>0 && voxel.r!=250 && !(secondary&&water(voxel.r)) && float(voxel.g)<=front){
             float g=voxel.g==0?1.:clamp((front-float(voxel.g))/9.,0.,1.);
             if(g>.998)return Hit(t,n,i,voxel.r,voxel.a,g);
@@ -53,7 +86,7 @@ const gardenRayScene = `
               vec3 a=low+vec3(i),b=a+1.;int axis=voxel.b/2;
               if(voxel.b%2==0)b[axis]=a[axis]+g;else a[axis]=b[axis]-g;
               vec3 normal;vec2 span=box(ro,inv,a,b,normal);
-              if(span.y>max(.0001,span.x))return Hit(max(.0001,span.x),normal,i,voxel.r,voxel.a,g);
+              if(span.y>max(.0001,span.x) && span.x<rotating.t)return Hit(max(.0001,span.x),normal,i,voxel.r,voxel.a,g);
             }
           }
         }
@@ -61,15 +94,22 @@ const gardenRayScene = `
         vec3 travel=(wall-p)*inv;vec3 side=firstAxis(travel);
         t+=max(.00001,dot(travel,side))+.0004;n=-absolute*side;
       }
-      return miss();
+      return rotating;
     }
     vec2 projectFace(vec3 p,vec3 n){
       return abs(n.y)>.5?p.xz:abs(n.x)>.5?p.zy:p.xy;
     }
     vec3 tileAt(Hit h,vec3 p,float footprint){
-      vec2 uv=fract(projectFace(p-low,h.n));
+      vec2 uv=h.cell.x<0?fract(projectFace(wheelLocal(p-wheelCentre)*2.+.5,wheelLocal(h.n))):fract(projectFace(p-low,h.n));
       float layer=float((h.mat*2+(h.n.y>.5?0:1))*4+h.variation);
-      return textureLod(tiles,vec3(uv,layer),clamp(log2(max(1.,footprint*18.)),0.,4.)).rgb;
+      vec3 colour=textureLod(tiles,vec3(uv,layer),clamp(log2(max(1.,footprint*18.)),0.,4.)).rgb;
+      if(h.mat==27 && h.n.z>.8 && abs(p.z+11.75)<.10){
+        vec2 face=p.xy-vec2(33.125,11.875);
+        float tick=floor(age+.0001)*.10472,arm=dot(face,vec2(sin(tick),cos(tick)));
+        float crossArm=abs(dot(face,vec2(cos(tick),-sin(tick))));
+        if(arm>-.35 && arm<2.04)colour=mix(colour,vec3(.98,.58,.42),1.-smoothstep(.038,.07+footprint*.4,crossArm));
+      }
+      return colour;
     }
     // Layered, stair-stepped cloud banks live at fixed directions in the sky.
     // The same sky function is also seen by the secondary rays above the pools.
@@ -141,7 +181,7 @@ const gardenLightTransport = `
   vec3 emitted(int mat){return mat==22?vec3(4.0,2.04,.54):vec3(0.);}
   vec3 diffuseColour(Hit h,vec3 p,float px){
     vec3 colour=linearRGB(tileAt(h,p,px));
-    return (h.mat==14?.19: .96)*colour;
+    return (h.mat==14?.19:h.mat==26?.61:.96)*colour;
   }
   vec3 frameDirection(vec3 n,vec3 v){
     vec3 axis=abs(n.y)<.96?vec3(0,1,0):vec3(1,0,0);
@@ -254,9 +294,11 @@ function createGardenLightAtlas(T,garden) {
     const id=index(i,j,k),mat=cells[4*id];
     return mat===250?microMaterial(pageOf(id),x&3,y&3,z&3):mat;
   }
+  // Four face addresses per texel keep both atlas dimensions within the
+  // WebGL 2 minimum maximum texture size even for the expanded palace.
   const pageCount=garden.micro.image.depth/4*256, lookupWidth=1024;
-  const lookupHeight=Math.ceil(6*(volume+pageCount*64)/lookupWidth);
-  const lookup=new Uint32Array(lookupWidth*lookupHeight),samples=[];
+  const lookupHeight=Math.ceil(6*(volume+pageCount*64)/(4*lookupWidth));
+  const lookup=new Uint32Array(4*lookupWidth*lookupHeight),samples=[];
   const low=garden.origin.toArray();
   function face(base,side,cx,cy,cz,scale,n){
     const [nx,ny,nz]=normals[side];
@@ -299,7 +341,7 @@ function createGardenLightAtlas(T,garden) {
   return {
     width:atlasWidth,height:atlasHeight,
     points:dataTexture(descriptors,atlasWidth,atlasHeight,T.RGBAFormat,T.FloatType),
-    lookup:dataTexture(lookup,lookupWidth,lookupHeight,T.RedIntegerFormat,T.UnsignedIntType)
+    lookup:dataTexture(lookup,lookupWidth,lookupHeight,T.RGBAIntegerFormat,T.UnsignedIntType)
   };
 }
 
@@ -328,7 +370,7 @@ function createGardenIrradiance(T,renderer,garden,uniforms){
     vertexShader:'precision highp float;in vec3 position;void main(){gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader:`precision highp float;precision highp int;
       precision highp sampler2DArray;precision highp sampler3D;
-      uniform sampler3D blocks,bricks,micro;uniform sampler2DArray tiles;
+      uniform sampler3D blocks,bricks,micro,wheel;uniform vec3 wheelCentre;uniform sampler2DArray tiles;
       uniform sampler2D points,samples;uniform vec3 low,extent;uniform float front,age;
       const vec3 sun=vec3(-.582,.714,-.389);
       out vec4 pixel;
@@ -390,7 +432,7 @@ function createGardenIrradiance(T,renderer,garden,uniforms){
     const previous=renderer.getRenderTarget();
     do{
       // Short independent submissions also bound the first seek into the reprise.
-      const rows=Math.min(4,atlas.height-row);
+      const rows=Math.min(6,atlas.height-row);
       target.scissor.set(0,row,atlas.width,rows);target.scissorTest=true;
       renderer.setRenderTarget(target);renderer.render(scene,camera);row+=rows;
     }while(finish&&row<atlas.height);
@@ -410,7 +452,7 @@ const gardenSurfaceLighting = `
     vec3 v=texelFetch(irradiance,ivec2(index%w,index/w),0).rgb;
     return 4.*v*v;
   }
-  vec3 indirectAt(Hit h,vec3 p){
+  vec3 bakedIrradiance(Hit h,vec3 p){
     ivec3 dim=ivec3(extent);
     int object=h.cell.x+dim.x*(h.cell.y+dim.y*h.cell.z);
     vec3 local=clamp(p-low-vec3(h.cell)-h.n*.001,vec3(0),vec3(.99999));
@@ -423,12 +465,28 @@ const gardenSurfaceLighting = `
     }
     int face=h.n.x>.5?0:h.n.x<-.5?1:h.n.y>.5?2:h.n.y<-.5?3:h.n.z>.5?4:5;
     int address=object*6+face,w=textureSize(faceLookup,0).x;
-    int base=int(texelFetch(faceLookup,ivec2(address%w,address/w),0).r)-1;
+    int texel=address/4;
+    int base=int(texelFetch(faceLookup,ivec2(texel%w,texel/w),0)[address%4])-1;
     if(base<0)return vec3(0.);
     vec2 q=clamp(projectFace(local,h.n)*float(n)-.5,vec2(0.),vec2(float(n-1)));
     ivec2 a=ivec2(q),b=min(a+1,ivec2(n-1));vec2 f=fract(q);
     return mix(mix(luxel(base+a.x+n*a.y),luxel(base+b.x+n*a.y),f.x),
                mix(luxel(base+a.x+n*b.y),luxel(base+b.x+n*b.y),f.x),f.y);
+  }
+  vec3 indirectAt(Hit h,vec3 p){
+    if(h.cell.x>=0)return bakedIrradiance(h,p);
+    // Moving blades have no static luxels. Gather the incident sky or the
+    // precomputed diffuse field of the first fixed surface in each direction.
+    vec3 sum=vec3(0.),ro=p+.006*h.n;
+    for(int i=0;i<4;i++){
+      vec3 d=hemisphere(h.n,vec2((float(i)+.5)*.25,fract(float(i)*.618+.12)));
+      Hit b=trace(ro,d,true);
+      if(b.mat==0){sum+=skyLight(d);continue;}
+      if(b.cell.x<0)continue;
+      vec3 point=ro+d*b.t;
+      sum+=emitted(b.mat)+diffuseColour(b,point,.15)*(bakedIrradiance(b,point)+directSun(point+.006*b.n,b.n,normalize(sun)));
+    }
+    return sum*.25;
   }
   vec3 areaSun(vec3 p,vec3 n){
     if(dot(n,sun)<-.041)return vec3(0.);
@@ -453,11 +511,12 @@ const gardenSurfaceLighting = `
   vec3 schlick(vec3 F0,float cosine){return F0+(1.-F0)*pow(1.-cosine,5.);}
   vec3 surfaceRadiance(Hit h,vec3 p,vec3 rd,float px){
     vec3 L=diffuseRadiance(h,p,px);
-    if(h.mat!=14&&h.mat!=13)return L;
-    vec3 F0=h.mat==14?vec3(.97,.70,.31):vec3(.045);
-    float alpha=h.mat==14?.115:.19,a2=alpha*alpha;
+    bool metal=h.mat==14||h.mat==26;
+    if(!metal && h.mat!=13 && h.mat!=25 && h.mat!=29)return L;
+    vec3 F0=h.mat==14?vec3(.97,.70,.31):h.mat==26?vec3(.69,.36,.20):vec3(.045);
+    float alpha=h.mat==14?.115:h.mat==29?.085:h.mat==25?.29:.19,a2=alpha*alpha;
     float nv=max(.001,-dot(rd,h.n)),gv=smithG1(nv,a2);
-    if(h.mat==13)L*=1.-schlick(F0,nv);
+    if(!metal)L*=1.-schlick(F0,nv);
     vec3 ro=p+h.n*.006;
     // GGX normal-distribution importance sampling. The weight is BRDF*cos/pdf.
     for(int s=0;s<6;s++){

@@ -2,13 +2,18 @@
 
 // The integer lattice is shared by the growing drawing, the finished landscape
 // and the shadow/reflection rays. Cell (0,0,0) is the cube in the opening shot.
+const gardenStone={
+  green:1, meadow:2, earth:3, rock:4, slate:5, chalk:6, trim:7, wood:8,
+  leaves:9, lightLeaves:10, petals:11, blush:12, tile:13, gold:14, pool:15,
+  cascade:16, path:17, rose:18, flowers:19, brick:20, indigo:21, lamp:22,
+  lilac:23, gravel:24, patina:25, copper:26, cobalt:27, lavender:28, glazing:29, silk:30
+};
 function createChorusGarden(T) {
-  const origin=[-40,-20,-32],size=[80,48,64];
+  const origin=[-60,-24,-52],size=[120,68,84];
   const [width,height,depth]=size;
   const cells=new Uint8Array(width*height*depth*4);
-  const green=1, meadow=2,earth=3,rock=4,slate=5,chalk=6,trim=7,wood=8,
-    leaves=9,lightLeaves=10,petals=11,blush=12,tile=13,gold=14,pool=15,
-    cascade=16,path=17,rose=18,flowers=19,brick=20,indigo=21;
+  const {green,meadow,earth,rock,slate,chalk,trim,wood,leaves,lightLeaves,petals,
+    blush,tile,gold,pool,cascade,path,rose,flowers,brick,indigo}=gardenStone;
   const noise=(x,y,z)=>{let h=Math.imul(x+101,374761393)^Math.imul(y+57,668265263)^Math.imul(z+313,1442695);
     h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;};
   function put(x,y,z,kind){
@@ -179,6 +184,7 @@ function createChorusGarden(T) {
   for(const [x,y,z] of [[-11,0,2],[8,0,5],[-15,-3,10],[23,3,-5]]){
     put(x,y+1,z,wood);bough(x,y+2,z,1,1,1,false,8);
   }
+  buildPalaceGardens({put,block,island,fall,bridge,cherry,noise});
   // Quarter-block masonry and planting occupy sparse 4³ tiles. Ordinary
   // blocks still march in a single step, even when tracing their reflections.
   const pages=new Map();
@@ -260,6 +266,7 @@ function createChorusGarden(T) {
       if(j%4===1)d(u-1,u+1,-j,-j,w,w,lightLeaves);
     }
   }
+  dressPalaceGardens({detail,noise,gardenBed});
   const pageSize=[64,64,4*Math.max(1,Math.ceil(pages.size/256))];
   const micro=new Uint8Array(pageSize[0]*pageSize[1]*pageSize[2]);
   let pageID=0;
@@ -279,7 +286,7 @@ function createChorusGarden(T) {
     const [wx,wy,wz]=[x+origin[0],y+origin[1],z+origin[2]];
     const n=noise(wx,wy,wz),ax=Math.abs(wx),ay=Math.abs(wy),az=Math.abs(wz);
     const dist=.64*(ax+.91*ay+az)+.36*Math.hypot(wx,wy,wz);
-    const birth=dist===0?0:Math.max(1,Math.min(238,Math.round(6.6*dist+5*n)));
+    const birth=dist===0?0:Math.max(1,Math.min(238,Math.round(98*Math.log1p(.072*dist)+.32*dist+4*n)));
     const axis=ax>=ay && ax>=az?(wx>=0?0:1):ay>=az?(wy>=0?2:3):(wz>=0?4:5);
     cells[i+1]=birth;
     if(cells[i]!==250){cells[i+2]=axis;cells[i+3]=Math.floor(n*4);}
