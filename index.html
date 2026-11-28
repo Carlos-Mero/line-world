@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f6fb">
+  <title>从一条线到一个世界 · 映格放映室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/caption-font.css">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="timeline.js"></script>
+  <script defer src="assets/vendor/three-r180.min.js"></script>
+  <script defer src="scenes/lab-materials.js"></script>
+  <script defer src="scenes/intro-console.js"></script>
+  <script defer src="scenes/intro-room.js"></script>
+  <script defer src="scenes/intro-phosphor.js"></script>
+  <script defer src="scenes/intro-bench.js"></script>
+  <script defer src="assets/vendor/teapot-r180.js"></script>
+  <script defer src="scenes/verse-art.js"></script>
+  <script defer src="scenes/verse-drafting.js"></script>
+  <script defer src="scenes/verse-coast.js"></script>
+  <script defer src="scenes/verse-ceramics.js"></script>
+  <script defer src="scenes/verse-film.js"></script>
+  <script defer src="scenes/chorus-garden.js"></script>
+  <script defer src="scenes/chorus-tiles.js"></script>
+  <script defer src="scenes/chorus-transport.js"></script>
+  <script defer src="scenes/chorus-film.js"></script>
+  <script defer src="scenes/verse2-optics.js"></script>
+  <script defer src="scenes/verse2-paper.js"></script>
+  <script defer src="scenes/verse2-studio.js"></script>
+  <script defer src="scenes/verse2-film.js"></script>
+  <script defer src="scenes/rap-print.js"></script>
+  <script defer src="scenes/rap-objects.js"></script>
+  <script defer src="scenes/rap-harbour.js"></script>
+  <script defer src="scenes/rap-film.js"></script>
+  <script defer src="scenes/bridge-mill.js"></script>
+  <script defer src="scenes/bridge-imaging.js"></script>
+  <script defer src="scenes/bridge-bench.js"></script>
+  <script defer src="scenes/bridge-flight.js"></script>
+  <script defer src="scenes/bridge-stage.js"></script>
+  <script defer src="scenes/bridge-film.js"></script>
+  <script defer src="scenes/finale-instrument.js"></script>
+  <script defer src="scenes/finale-planet.js"></script>
+  <script defer src="scenes/finale-whale.js"></script>
+  <script defer src="scenes/finale-sky.js"></script>
+  <script defer src="scenes/outro-atlas.js"></script>
+  <script defer src="scenes/outro-butterfly.js"></script>
+  <script defer src="scenes/outro-voyage.js"></script>
+  <script defer src="scenes/finale-film.js"></script>
+  <script defer src="scenes/credits-film.js"></script>
+  <script defer src="scenes/intro-film.js"></script>
+  <script defer src="scenes/stage.js"></script>
+  <script defer src="player.js"></script>
+  <script defer src="export-panel.js"></script>
+</head>
+<body>
+<svg class="icon-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 10v4m4-8v12m4-16v20m4-17v14m4-11v8m4-6v4"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path class="fill" d="M7 4.8a1.2 1.2 0 0 1 1.8-1l12 7.2a1.2 1.2 0 0 1 0 2l-12 7.2a1.2 1.2 0 0 1-1.8-1z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect class="fill" x="5.5" y="4" width="4.5" height="16" rx="1"/><rect class="fill" x="14" y="4" width="4.5" height="16" rx="1"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M5 5v14"/><path class="fill" d="M18.5 5 8 12l10.5 7z"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M19 5v14"/><path class="fill" d="m5.5 5 10.5 7-10.5 7z"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13 0 6 6m0-6-6 6"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></symbol>
+  <symbol id="i-cc" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M10 10c-3-2.5-5 4-1 4l1-.4m8-3.6c-3-2.5-5 4-1 4l1-.4"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h8M3 6h1m-1 6h1m-1 6h1"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="m9 14 6-6m-6 9-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m0 8a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-1 1"/></symbol>
+  <symbol id="i-structure" viewBox="0 0 24 24"><rect x="2" y="5" width="5" height="14" rx="1"/><rect x="10" y="5" width="12" height="5" rx="1"/><rect x="10" y="13" width="12" height="6" rx="1"/></symbol>
+  <symbol id="i-disc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.2"/><path d="M6.3 12A5.7 5.7 0 0 1 12 6.3"/></symbol>
+  <symbol id="i-meter" viewBox="0 0 24 24"><path d="m9 3-5 17h16L15 3zM11 16l7-10"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-frame" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M5 8h3m8 8h3"/></symbol>
+  <symbol id="i-headphones" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="12" width="4" height="8" rx="2"/><rect x="17" y="12" width="4" height="8" rx="2"/></symbol>
+</svg>
+<header class="mast">
+  <div class="shell mast-inner">
+    <div class="brand"><img src="assets/mark.svg" width="36" height="36" alt=""><strong>映格</strong><span>FRAMEWAVE</span></div>
+    <div class="head-status"><svg class="icon"><use href="#i-headphones"/></svg>本地放映室</div>
+  </div>
+</header>
+<main class="shell">
+  <section class="song-head" aria-labelledby="song-title">
+    <div class="song-info">
+      <div class="eyebrow"><span class="tiny-star"></span>MUSIC VIDEO</div>
+      <h1 id="song-title">从一条线到一个世界</h1>
+      <div class="metadata">
+        <span><svg class="icon"><use href="#i-disc"/></svg>sensoryromantic164</span>
+        <span><svg class="icon"><use href="#i-meter"/></svg><b id="tempo">102</b> BPM</span>
+        <span><svg class="icon"><use href="#i-clock"/></svg>03:12</span>
+      </div>
+    </div>
+    <div class="hero-illustration" aria-hidden="true"><canvas id="wire"></canvas></div>
+  </section>
+  <div class="workspace">
+    <section class="screen-card" id="player" aria-label="MV 播放器">
+      <div class="screen-bar">
+        <h2><i></i>MV 放映窗</h2><span><b id="beat-readout" title="当前拍位">BEAT —</b><svg class="icon"><use href="#i-frame"/></svg>16:9</span>
+      </div>
+      <div class="stage" id="stage" tabindex="0" aria-label="MV 画面，单击播放或暂停">
+        <div class="mv-backdrop" aria-hidden="true">
+          <canvas></canvas>
+        </div>
+        <div class="caption" id="caption" aria-hidden="true"></div>
+      </div>
+      <div class="transport" id="transport">
+        <div class="seek-wrap"><div class="seek-bg"><div id="played"></div></div><input id="seek" type="range" min="0" max="192.36" step="0.01" value="0" aria-label="歌曲播放进度"></div>
+        <div class="transport-row">
+          <button class="play" id="play" aria-label="播放" title="播放（空格）"><svg class="icon"><use href="#i-play"/></svg></button>
+          <button class="control" id="prev" aria-label="上一句" title="上一句"><svg class="icon"><use href="#i-prev"/></svg></button>
+          <button class="control" id="next" aria-label="下一句" title="下一句"><svg class="icon"><use href="#i-next"/></svg></button>
+          <span class="counter"><b id="elapsed">00:00</b><span>/</span><span id="duration">03:12</span></span>
+          <div class="controls-end">
+            <button class="control" id="mute" aria-label="静音" title="静音（M）"><svg class="icon"><use href="#i-volume"/></svg></button>
+            <button class="control on" id="cc" aria-label="显示字幕" aria-pressed="true" title="显示或隐藏字幕（C）"><svg class="icon"><use href="#i-cc"/></svg></button>
+            <button class="control" id="full" aria-label="全屏放映" title="全屏放映（F）"><svg class="icon"><use href="#i-expand"/></svg></button>
+          </div>
+        </div>
+      </div>
+      <div id="error" role="alert" hidden></div>
+      <div id="graphics-status" role="status" hidden></div>
+      <form id="export-panel">
+        <label for="export-scope">导出范围</label>
+        <select id="export-scope"><option value="full">全曲</option><option value="intro">序章</option><option value="opening">序章＋主歌一</option><option value="chorus">副歌＋回唱（首遍）</option><option value="verse2">主歌二 · 追逐光的时代</option><option value="rap">Rap · 算力与真实的革命</option><option value="bridge">Bridge · 神经图形学的未来</option><option value="finale">终极副歌 · 星海天象仪</option><option value="outro">尾声四句（含鲸群转场）</option><option value="credits">纯乐器尾奏 · 回溯与片尾</option></select>
+        <span class="export-format">1080p · 30 fps</span>
+        <button type="submit">导出 MP4</button>
+        <output id="export-status" aria-live="polite"></output>
+        <a id="export-download" hidden download>下载成片</a>
+      </form>
+    </section>
+    <aside class="lyrics-panel" aria-labelledby="lyrics-title">
+      <div class="panel-head"><h2 id="lyrics-title"><svg class="icon"><use href="#i-list"/></svg>歌词时间轴</h2>
+        <button class="follow" id="follow" aria-pressed="true" title="切换播放时自动滚动"><svg class="icon"><use href="#i-link"/></svg>跟随</button>
+      </div>
+      <div id="lyrics" class="lyrics-scroll" tabindex="0" aria-label="歌词列表，选择一句即可定位"></div>
+    </aside>
+  </div>
+  <section class="arrangement" aria-labelledby="arr-title">
+    <div class="arr-head">
+      <h2 id="arr-title"><svg class="icon"><use href="#i-structure"/></svg>乐曲结构<span>ARRANGEMENT</span></h2>
+      <div class="arr-time" id="arr-time">00:00 <span>/</span> 03:12</div>
+    </div>
+    <div class="overview" id="overview">
+      <canvas id="wave" aria-hidden="true"></canvas>
+      <div id="wave-head"></div>
+      <input id="wave-seek" type="range" min="0" max="192.36" step="0.01" value="0" aria-label="在全曲波形上定位">
+    </div>
+    <div id="chapters" class="chapters" aria-label="按段落定位"></div>
+  </section>
+</main>
+<audio id="audio" preload="auto" src="从一条线到一个世界.mp3"></audio>
+</body>
+</html>
