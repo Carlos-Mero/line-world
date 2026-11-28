@@ -157,6 +157,15 @@ function createOutroAtlas(T,k,stage,s){
   const lineGeo=keep(new T.TubeGeometry(tether,75,.017,6,false)),thread=mesh(stage,lineGeo,mat.gold);
   const mapAnchor=group(leaves[0]);
   mapAnchor.position.set(-1.68,.043,-.17);mapAnchor.rotation.x=-Math.PI/2;
+  // A brass alidade turns around the same celestial pole as the printed map.
+  const ruler=group(leaves[0]);ruler.position.set(-1.68,.082,-.17);
+  slab(ruler,mat.brass,.02,0,0,2.50,.019,.039);
+  for(let i=0;i<=12;i++)slab(ruler,mat.gold,-1.17+i*.195,.015,0,.014,.009,i%3?.064:.116);
+  for(const side of [-1,1]){
+    const eyepiece=k.ring(ruler,.071,.015,mat.gold,.041);
+    eyepiece.position.x=side*1.20;eyepiece.rotation.set(0,Math.PI/2,0);
+  }
+  ball(ruler,mat.lamp,0,.029,0,.053);
   return {mapAnchor,update(t){
     const arrival=smooth(t,s.book-.36,s.ours+.04),open=smooth(t,s.book-.12,s.ours);
     book.visible=t>s.book-.36;const size=.11+.89*arrival;
@@ -164,6 +173,7 @@ function createOutroAtlas(T,k,stage,s){
     leaves.forEach((leaf,j)=>leaf.rotation.z=(j?1:-1)*(.65*(1-open)+.030));
     const hold=smooth(t,s.story-.08,s.held);hands.visible=hold>.001;hands.position.copy(book.position);hands.scale.copy(book.scale);
     grips.forEach((g,j)=>{g.position.set((j?1:-1)*3.21*(1-hold),-1.56*(1-hold),1.82*(1-hold));});
+    ruler.rotation.y=-1.18+1.57*smooth(t,s.story,s.hands)+.23*smooth(t,s.hands,s.held);
     const point=smooth(t,s.hands-.09,s.compute+.15);
     thread.visible=starPin.visible=t>s.hands-.09&&t<s.graphics+.12;
     const tail=smooth(t,s.compute+.02,s.graphics+.12);

@@ -31,6 +31,9 @@ function createCoastalShots(a,cues) {
       if((upper||lower)&&q.y<=limit){
         vec2 f=abs(fract(p/cellSize)-.5);float seam=smoothstep(.44,.49,max(f.x,f.y));
         col=mix(upper?vec3(.97,.32,.19):vec3(.08,.48,.52),vec3(.96,.76,.49),.40*seam);alpha=1.;
+        float tested=1.-smoothstep(0.,3.4*cellSize,limit-q.y);
+        float centre=1.-smoothstep(1.8,3.6,length(p-q));
+        col=mix(col,vec3(1.,.94,.64),tested*centre);
       }
       float outline=(1.-smoothstep(2.,3.6,stroke))*(1.-.7*scan);
       col=mix(col,vec3(.053,.15,.20),outline);alpha=max(alpha,outline);
@@ -74,6 +77,11 @@ function createCoastalShots(a,cues) {
     path(c,'M0 601 L134 569 258 573 382 545 449 515 501 515 570 537 642 543 716 574 797 587 867 595 914 613 818 605 683 593 634 577 524 567 420 569 277 608 0 630Z','#a5bf9e');
     path(c,'M991 635 L862 647 677 648 561 658',null,'#e5e9c6',4);
     for(let i=0;i<23;i++){const x=300+i*12,y=548-18*Math.sin(i/9);path(c,`M${x} ${y}l4 -13 5 13z`,'#568887');}
+    // Sandstone strata and the surf follow the silhouette at a different depth from the tower.
+    for(let j=0;j<5;j++){
+      const x=170+j*116,y=594-42*Math.sin(j*.69);
+      path(c,`M${x} ${y}q25 -12 48 -8t44 -5m-74 18q19 -8 35 -5`,null,'#d8d5ad',2.4);
+    }
     // A lateen-rigged boat sets the scale of the bay.
     path(c,'M1320 575 L1359 575 1351 582 1326 581Z','#486a7a');path(c,'M1337 573 V541 L1355 573Z','#fff0c7');
     line(c,[[1335,580],[1368,581]],'#dce7ca',2);

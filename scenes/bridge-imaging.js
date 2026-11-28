@@ -187,6 +187,9 @@ function createBridgeSplats(T,world){
       }`,fragmentShader:`precision highp float;in vec2 q;in vec3 color;in float alpha,diagram;out vec4 pixel;
       void main(){float r=length(q),a=alpha*exp(-.5*r*r);if(a<.012)discard;
         float iso=1.-smoothstep(.045,.19,abs(r-1.30));vec3 c=mix(color,vec3(.045,.19,.22),.77*iso*diagram);
+        // The cross lies in the two covariance eigenvectors of this projected splat.
+        float axes=(1.-smoothstep(.04,.13,min(abs(q.x),abs(q.y))))*(1.-smoothstep(1.17,1.32,r));
+        c=mix(c,vec3(.99,.72,.38),axes*diagram*.89);
         c=mix(c,vec3(1.,.87,.59),.82*diagram*(1.-smoothstep(.13,.32,r)));pixel=vec4(c,max(a,alpha*iso*diagram*.72));}`});
   const mesh=new T.Mesh(geo,material);mesh.frustumCulled=false;world.scene.add(mesh);
   function update(cam,form,stretch,w,h){

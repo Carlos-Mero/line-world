@@ -131,15 +131,28 @@ function createRapPrint(T,art,cues){
         vec3 border=rim*(1.-smoothstep(vec3(2.4*pixels-.35),vec3(2.4*pixels+.65),dist));
         float silhouette=max(border.x,max(border.y,border.z));
         float path=field.x-.21*field.y-fill;
+        float hatch=1.-smoothstep(.065,.16,abs(fract(.082*field.x+.13*field.y)-.5));
+        float iso=1.-smoothstep(.035,.14,abs(fract(4.*bc.y)-.5));
         float front=1.-smoothstep(-5.,5.,path);
         vec3 base=mix(vec3(.86,.80,.61),vec3(1.,.91,.72),clamp(.42+col.g,0.,1.));
-        vec3 result=mix(base,col*(.975+.045*bc.x),front);
+        base*=1.-.16*hatch*smoothstep(.18,.62,bc.z);
+        vec3 gradient=col*(.79+.23*bc.x)+vec3(.05,.027,.012)*bc.y;
+        vec3 result=mix(base,gradient,front);
+        result+=vec3(.16,.10,.04)*iso*exp(-abs(path)*.024)*front;
         result=mix(result,mix(vec3(.15,.34,.37),col*.83,front),inner);
         result=mix(result,mix(vec3(.045,.17,.20),col*.58,front),silhouette);
         if(min(bc.x,min(bc.y,bc.z))>.90)result=mix(vec3(.18,.37,.38)+col*.26,col,front);
         result=mix(result,vec3(1.,.70,.30),.52*(1.-smoothstep(.4,3.8,abs(path))));
         gl_FragColor=vec4(result,program);}`});
   const mesh=new T.Mesh(geo,feathers);press.add(mesh);art.place(mesh,1010,382,7);mesh.renderOrder=2;
+  const register=new T.Mesh(geo,new T.ShaderMaterial({uniforms:inkU,side:T.DoubleSide,transparent:true,depthWrite:false,
+    vertexShader:deformer+`attribute vec3 corner;varying vec3 bc;varying vec2 pos;
+      void main(){vec3 p=folded(position,0.);bc=corner;pos=p.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
+    fragmentShader:`uniform float assemble,anchor;varying vec3 bc;varying vec2 pos;
+      void main(){vec3 d=bc/max(vec3(.0001),fwidth(bc));float edge=1.-smoothstep(.45,1.45,min(d.x,min(d.y,d.z)));
+        float dash=smoothstep(.22,.48,fract((pos.x+.68*pos.y)*.081));
+        gl_FragColor=vec4(.70,.31,.19,edge*dash*anchor*smoothstep(.04,.38,assemble));}`}));
+  press.add(register);art.place(register,1010,382,6.6);register.renderOrder=1;
   const handles=new T.BufferGeometry();
   handles.setAttribute('position',new T.Float32BufferAttribute([0,3,5,7,10,13,14,17,24].flatMap(j=>[(pts[j][0]-283)*1.45,(183-pts[j][1])*1.45,0]),3));
   const anchors=new T.Points(handles,new T.ShaderMaterial({uniforms:inkU,depthTest:false,transparent:true,
@@ -187,6 +200,9 @@ function createRapPrint(T,art,cues){
       vec2 trace=abs(localUV-vec2(.59,.64));
       float track=(1.-smoothstep(.016,.047,trace.y))*(1.-smoothstep(.29,.32,trace.x));
       raw=mix(raw,vec3(.64,.66,.40),.47*max(pad,track));
+      vec2 blockUV=fract(page*vec2(6.,3.));
+      float boundary=min(min(blockUV.x,1.-blockUV.x),min(blockUV.y,1.-blockUV.y));
+      raw=mix(raw,vec3(.94,.68,.34),.78*(1.-smoothstep(.008,.024,boundary)));
       vec3 c=mix(raw,texture2D(proof,page).rgb,work);
       float edge=min(min(localUV.x,1.-localUV.x),min(localUV.y,1.-localUV.y));
       float dispatch=4.*work*(1.-work);
@@ -214,7 +230,9 @@ function createRapPrint(T,art,cues){
           float gy=l(q+dy-dx)+2.*l(q+dy)+l(q+dy+dx)-l(q-dy-dx)-2.*l(q-dy)-l(q-dy+dx);
           float line=smoothstep(.10,.47,length(vec2(gx,gy)));
           vec3 rgb=texture2D(proof,q).rgb;
-          vec3 cyan=mix(vec3(.10,.27,.33),vec3(.77,.89,.72),line);
+          vec2 gradient=vec2(gx,gy)/max(.001,length(vec2(gx,gy)));
+          vec3 edgeInk=mix(vec3(.39,.85,.78),vec3(1.,.74,.44),abs(gradient.x));
+          vec3 cyan=mix(vec3(.10,.27,.33),edgeInk,line);
           vec3 mask=mix(vec3(.94,.79,.56),mix(vec3(.16,.38,.41),rgb,.80),1.-smoothstep(.48,.72,l(q)));
           vec3 classified=mix(cyan,mask,1.-smoothstep(scan-.02,scan+.02,q.x));
           float slit=1.-smoothstep(.001,.008,abs(q.x-scan));

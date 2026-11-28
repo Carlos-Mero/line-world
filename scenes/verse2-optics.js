@@ -240,6 +240,16 @@ function createWhittedBench(T,art,cues){
         ink+=beamStroke(eye,view,depth,b,stoppedAt(b,through,12.),vec3(.048,.74,.82),.047,
           accent*transmissionGain*(.74+.46*branchAccent.y),head-optical,flash-optical,.18);
       }
+      // At the central incidence point show the surface normal used by
+      // both reflect() and refract(). It is clipped by opaque objects.
+      vec3 incoming=normalize(glassC+vec3(0.,.37,.24)-source);
+      Hit foot=miss();ball(foot,source,incoming,glassC,glassR,3);
+      vec3 surface=source+foot.t*incoming;
+      for(int j=0;j<5;j++){
+        float v=.035+.114*float(j);
+        ink+=beamStroke(eye,view,depth,surface+foot.n*v,surface+foot.n*(v+.060),
+          vec3(.89,1.,.63),.024,.95,beamHead-foot.t,9.,.015);
+      }
       return exposeBeams(base,ink*beamAlpha);
     }
     vec3 direction(vec2 field){return cameraRay(eye,target,(field*2.-1.)*vec2(1.777778,1.),lens);}

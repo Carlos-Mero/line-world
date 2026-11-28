@@ -60,6 +60,10 @@ function createBridgeBench(T,art,images,cues){
       rect(c,5,9,W-9,H-12,5,'#253f48a8');rect(c,2,2,W-12,H-16,5,paper,'#8d937c',2);
       rect(c,15,15,w+4,h+3,1,'#374f56');
       type(c,caption,20,H-27,Math.round(w*.039),ink,700,'monospace');
+      // View-registration corners remain on the paper as the photograph moves.
+      for(const [x,y,sx,sy] of [[10,10,1,1],[W-20,10,-1,1],[10,H-46,1,-1],[W-20,H-46,-1,-1]]){
+        line(c,[[x+sx*21,y],[x,y],[x,y+sy*17]],'#c08053',3);
+      }
       for(let j=0;j<4;j++)circle(c,W-39-j*11,H-31,2.2,j===0?gold:'#9da58a');
     },800,450,0,true);
   }
@@ -98,6 +102,7 @@ function createBridgeBench(T,art,images,cues){
   const chart=cel(book,380,90,c=>{
     const pts=fit.states.map((s,j)=>[7+363*j/(fit.states.length-1),82-74*s.loss/fit.states[0].loss]);
     line(c,pts,'#cc7854',4);
+    pts.forEach(([x,y],j)=>{if(j%3===0)circle(c,x,y,3.3,'#f8e8bb','#a55d44',1.8);});
   },336,541,2,true);
   const nib=cel(book,24,24,c=>{circle(c,12,12,8,paper,ink,2);circle(c,12,12,3.5,'#cf7852');},800,450,4,true);
   chart.material.onBeforeCompile=sh=>{sh.uniforms.progress=progress;sh.fragmentShader='uniform float progress;\n'+sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\nif(vMapUv.x>progress)discard;');};
@@ -124,6 +129,13 @@ function createBridgeBench(T,art,images,cues){
           float tip=smoothstep(lengthR-.135,lengthR-.122,r)*(1.-smoothstep(lengthR-.084,lengthR-.069,r));
           col=mix(col,vec3(.61,.19,.095),tip*join);
           col=mix(col,vec3(.085,.20,.23),max(model.y,model.z*.70));op=max(op,model.x);
+        }
+        // The arc shrinks to zero as the recovered orientation meets the reference.
+        float a=atan(sin(atan(v.y,v.x)-angle),cos(atan(v.y,v.x)-angle));
+        float error=atan(sin(target.x-angle),cos(target.x-angle));
+        if(a*sign(error)>0. && abs(a)<abs(error)){
+          float residual=1.-smoothstep(.007,.018,abs(r-.95));
+          col=mix(col,vec3(.85,.39,.16),residual);op=max(op,residual);
         }
         if(r<.15){col=r>.122?vec3(.15,.36,.39):r>.068?vec3(.94,.62,.24):vec3(.26,.34,.34);op=1.;}
         gl_FragColor=vec4(col,op);}`});

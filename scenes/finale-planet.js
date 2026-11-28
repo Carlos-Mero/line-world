@@ -178,6 +178,10 @@ function createFinalePlanet(T,k){
         vec3 air=d0*vec3(3.8,8.,4.)+vec3(.047*time,0.,0.);
         float weather=relief(air+1.5*relief(air*1.63)),curl=relief(air*6.+weather*5.);
         float clouds=smoothstep(.568,.637,weather+.103*(curl-.5))*.87;
+        // Contour lines follow the very height field that displaces each folding panel.
+        float level=e*32.,width=clamp(fwidth(level),.018,.13);
+        float isoline=1.-smoothstep(width*.35,width*1.35,abs(fract(level+.5)-.5));
+        albedo=mix(albedo,vec3(.86,.76,.41),.67*isoline*land*meshInk);
         albedo=mix(albedo,vec3(.77,.89,.87),clouds);
         float band=smoothstep(-.11,.26,nd);vec3 dusk=vec3(.083,.14,.27);
         vec3 daylight=dusk+vis*(.39*band+.86*max(nd,0.))*vec3(1.20,1.01,.83);
@@ -198,17 +202,21 @@ function createFinalePlanet(T,k){
         }
         gl_FragColor=vec4(c,1.);}`}));
   const shell=mesh(globe,terrain,land);shell.frustumCulled=false;
-  const airMat=keep(new T.ShaderMaterial({uniforms:{lamp:u.lamp,night:u.night},transparent:true,blending:T.AdditiveBlending,depthWrite:false,
+  const airMat=keep(new T.ShaderMaterial({uniforms:{lamp:u.lamp,night:u.night,time:u.time},transparent:true,blending:T.AdditiveBlending,depthWrite:false,
     vertexShader:'varying vec3 P;void main(){vec4 p=modelMatrix*vec4(position,1.);P=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
-    fragmentShader:`varying vec3 P;uniform vec3 lamp;uniform float night;
+    fragmentShader:`varying vec3 P;uniform vec3 lamp;uniform float night,time;
       void main(){vec3 eye=cameraPosition,d=normalize(P-eye);float t=-dot(eye,d),r2=dot(eye,eye)-t*t;
         float span=sqrt(max(0.,1.66*1.66-r2)),a=t-span,b=t+span;
         if(r2<1.475*1.475)b=t-sqrt(1.475*1.475-r2);
-        float ds=(b-a)/8.,blue=0.,amber=0.;
+        float ds=(b-a)/8.,blue=0.,amber=0.,aurora=0.;
         for(int i=0;i<8;i++){vec3 p=eye+d*(a+(float(i)+.5)*ds);float h=max(0.,length(p)-1.47),mu=dot(normalize(p),normalize(lamp-p));
           float density=exp(-h/.036)*ds;blue+=density*mix(.65,.13+.87*smoothstep(-.23,.55,mu),night);
-          amber+=density*night*exp(-abs(mu)*4.)*.8;}
-        vec3 radiance=vec3(.078,.33,.65)*blue+vec3(.90,.32,.075)*amber;
+          amber+=density*night*exp(-abs(mu)*4.)*.8;
+          vec3 axis=normalize(p);float lon=atan(axis.z,axis.x);
+          float oval=axis.y-.62-.062*sin(3.*lon+.35*time)-.028*cos(9.*lon-.21*time);
+          aurora+=ds*exp(-abs(oval)*48.-abs(h-.077)*30.)*(.46+.54*pow(cos(16.*lon+.5*time),2.))
+            *night*(1.-smoothstep(-.24,.10,mu));}
+        vec3 radiance=vec3(.078,.33,.65)*blue+vec3(.90,.32,.075)*amber+vec3(.15,1.06,.72)*aurora;
         gl_FragColor=vec4(radiance,1.);
       }`}));
   const atmosphere=ball(world,airMat,0,0,0,1.66);

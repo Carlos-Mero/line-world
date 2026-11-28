@@ -31,6 +31,14 @@ function createBridgeFlight(T,world,cues){
     rod(dart,tip,nose,.007,mat.dark,5);
     rod(dart,tip,tail,.008,mat.wood,5);
   }
+  // Registration stripes run along each folded wing into the moving view.
+  for(const tip of [port,starboard]){
+    const corner=v(...tip),bow=v(...nose),aft=v(...tail);
+    for(const f of [.60,.68]){
+      const a=bow.clone().lerp(corner,f),b=aft.clone().lerp(corner,f);
+      a.y+=.007;b.y+=.007;rod(dart,a.toArray(),b.toArray(),.009,mat.brick,5);
+    }
+  }
   rod(dart,tail,nose,.009,mat.dark,6);
   surface(dart,[...nose,...tail,...keel],[0,1,2],mat.brick);
   const fly=new T.CatmullRomCurve3([v(-3.88,1.58,2.56),v(-1.65,1.48,2.92),v(.48,1.70,2.78),v(2.40,2.19,2.49),v(4.7,2.76,3.65)]);
@@ -67,6 +75,8 @@ function createBridgeFlight(T,world,cues){
   wing(1,.58,.166,.16,mat.ochre,mat.cream);wing(-1,.35,.119,.30,mat.brick,mat.pink);
   rod(seed,[0,-.025,.028],[-.032,-.104,.02],.013,mat.dark,7);
 
+  const furrows=[];
+  for(let j=0;j<3;j++)furrows.push(wake(j===1?0x8dd2cc:0xf8dca6,.65));
   const release=cues[7].hits[4][1],windOnset=cues[6].hits[8][1],dt=1/120;
   function rotorAngle(t){
     const age=Math.max(0,t-windOnset);
@@ -94,10 +104,21 @@ function createBridgeFlight(T,world,cues){
     seed.rotation.set(.27*Math.sin(age*6.2),-.31+lift*(.19+.78*Math.sin(age*5.1)),
       .36+rotorAngle(Math.min(t,release))-rotorAngle(release)+.41*(1-Math.exp(-age*4.5))-.98*age*lift);
     seed.scale.setScalar(scale);
+    // Air slips around the spinning seed on staggered streamlines.
+    furrows.forEach((wake,j)=>{
+      const phase=(t-windOnset)*.87+j*.32;
+      wake.mesh.visible=t>windOnset+.05 && t<release+1.48;
+      if(!wake.mesh.visible)return;
+      wake.draw((u,pos)=>{
+        const x=(u-.55)*1.55;
+        pos.copy(seed.position);pos.x+=x;pos.y+=(j-1)*.17+.11*Math.sin(5*u+phase);
+        pos.z+=.09*Math.cos(u*4+phase);return pos;
+      },Math.max(0,phase%1-.53),Math.max(.001,phase%1),.012);
+    });
     seedWake.mesh.visible=age>.075;
     if(seedWake.mesh.visible)seedWake.draw(sampleSeed,Math.max(0,age-.39),age-.045,.009);
   }
-  function select(i){dart.visible=paperWake.mesh.visible=i===3;seed.visible=i===6||i===7;seedWake.mesh.visible=false;}
+  function select(i){for(const line of furrows)line.mesh.visible=false;dart.visible=paperWake.mesh.visible=i===3;seed.visible=i===6||i===7;seedWake.mesh.visible=false;}
   select(-1);
   return {select,drawDart,drawSeed,rotorAngle,release,seed};
 }

@@ -74,9 +74,22 @@ function createChorusGarden(T) {
       put(x+j,end-2,z,cascade);
     }
   }
-  fall(1,0,9,12,3);fall(17,3,-3,11,2);fall(-18,2,2,6,1);
+  fall(1,0,9,5,3);fall(17,3,-3,11,2);fall(-18,2,2,6,1);
   block(16,18,3,3,-8,-4,pool);
 
+  // A hanging cistern catches the main fall. Two spillways carry the water
+  // down the open face, leaving sight lines through its stone corbels.
+  for(let z=7;z<=12;z++)for(let x=-2;x<=6;x++){
+    const lip=x===-2||x===6||z===7||z===12;
+    const notch=z===12&&(x===0||x===4);
+    put(x,-6,z,slate);put(x,-5,z,lip&&!notch?trim:pool);
+    if(lip&&!notch)put(x,-4,z,brick);
+  }
+  for(const x of [-2,2,6]){
+    block(x,x,-9,-6,7,8,brick);
+    for(let j=0;j<4;j++)put(x,-9+j,8+j,trim);
+  }
+  fall(0,-5,12,5,1);fall(4,-5,12,4,1);
   // Stepping stones, grass embroidery and blocks of garden flowers.
   for(const [x,z] of [[-9,0],[-8,1],[-7,2],[-6,3],[-5,4],[-4,5],[-3,5],[-2,6],[-1,6],
     [0,6],[3,6],[4,6],[5,5],[6,5],[7,4],[8,3],[9,2],[10,1],[-7,-1],[-6,-2]])put(x,0,z,path);
@@ -182,6 +195,10 @@ function createChorusGarden(T) {
     return (x0,x1,y0,y1,z0,z1,material)=>{
       for(let k=z0;k<=z1;k++)for(let j=y0;j<=y1;j++)for(let i=x0;i<=x1;i++)inset(bx+i,by+j,bz+k,material);
     };
+  }
+  for(const x of [-2,2,6]){
+    const pier=detail(x,-4,12);
+    pier(-2,1,0,0,-2,1,trim);pier(-1,0,1,2,-1,0,gold);
   }
   for(const r of rails){
     const d=detail(r.x,r.y,r.z);

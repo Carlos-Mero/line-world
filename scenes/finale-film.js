@@ -69,15 +69,18 @@ function createFinaleFilm(T,renderer,timeline){
   const aim=k.v(),origin=k.v(),dest=k.v();
   const target=new T.WebGLRenderTarget(16,9,{type:T.HalfFloatType,samples:Math.min(4,renderer.capabilities.maxSamples)});
   const u={film:{value:target.texture},res:{value:new T.Vector2()},mode:{value:0},dot:{value:0},lengthX:{value:0},reveal:{value:0},
-    dark:{value:0},captionWidth:{value:0}};
+    captionWidth:{value:0}};
   const screen=new T.Scene(),screenCam=new T.Camera(),quad=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:u,depthWrite:false,depthTest:false,
     vertexShader:'varying vec2 p;void main(){p=uv;gl_Position=vec4(position.xy,0.,1.);}',
-    fragmentShader:`varying vec2 p;uniform sampler2D film;uniform vec2 res;uniform float mode,dot,lengthX,reveal,dark,captionWidth;
+    fragmentShader:`varying vec2 p;uniform sampler2D film;uniform vec2 res;uniform float mode,dot,lengthX,reveal,captionWidth;
       void main(){float stroke=max(2.,2.*floor(res.y/310.+.5));vec2 px=abs(gl_FragCoord.xy-floor(res*.5));
         vec3 silver=vec3(.745,.778,.799);vec3 c=vec3(0);
         if(mode<.5){
           vec2 halfSize=vec2(mix(.5*stroke,res.x*.5+1.,lengthX),.5*stroke);
-          if(px.x<halfSize.x&&px.y<halfSize.y)c=silver*dot;
+          if(px.x<halfSize.x&&px.y<halfSize.y){
+            float tip=1.-smoothstep(0.,max(stroke*2.,halfSize.x*.095),halfSize.x-px.x);
+            c=silver*dot*(1.+.26*tip*sin(lengthX*3.141593));
+          }
         }else{
           float halfHeight=(res.y*.5+stroke)*reveal;float y=px.y;
           if(y<halfHeight){
@@ -88,17 +91,18 @@ function createFinaleFilm(T,renderer,timeline){
             c*=1.-.66*spread*smoothstep(.01,.41,captionWidth);
           }
           if(abs(y-halfHeight)<.5*stroke)c=silver;
-          c*=1.-dark;
+
         }
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`}));
   quad.frustumCulled=false;screen.add(quad);
-  return {draw(t,w,h){
+  return {draw(t,w,h,lyricLight=true){
     u.res.value.set(w,h);u.dot.value=smooth(t,point-.15,point);u.lengthX.value=smooth(t,drawLine,line+.055);
     u.mode.value=t<open?0:1;u.reveal.value=smooth(t,open,hit(1,'他')+.03);
-    u.dark.value=smooth(t,outro.end-.53,outro.end);
-    u.captionWidth.value=.42*smooth(t,outro.book,outro.story)+.47*smooth(t,outro.where-.16,outro.where+.08);
+
+    u.captionWidth.value=Number(lyricLight)*(.42*smooth(t,outro.book,outro.story)+.47*smooth(t,outro.where-.16,outro.where+.08))
+      *(1-smooth(t,outro.end-.33,outro.end));
     if(t>=open){
       if(target.width!==w||target.height!==h)target.setSize(w,h);
       const age=t-open,turns=smooth(t,drive,turn);

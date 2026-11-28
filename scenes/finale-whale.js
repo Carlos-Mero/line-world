@@ -152,6 +152,12 @@ function createFinaleWhales(T,k,beats){
     const line=new T.Line(geometry,m);line.frustumCulled=false;k.scene.add(line);
     const light=ball(k.scene,j===1?mat.lamp:mat.ice,0,0,0,.042);return {line,geometry,coords,distances,m,light};
   });
+  const calls=[];
+  const ringGeometry=keep(new T.TorusGeometry(1,.023,6,76));
+  for(let i=0;i<4;i++){
+    const m=keep(new T.MeshBasicMaterial({color:i<2?0xffce85:0x86e0df,transparent:true,depthWrite:false}));
+    calls.push(mesh(k.scene,ringGeometry,m));
+  }
   const beacon=ball(k.scene,mat.lamp,0,0,0,.034);
   const smooth=T.MathUtils.smoothstep;
   function poseAt(t,j,obj){
@@ -235,6 +241,15 @@ function createFinaleWhales(T,k,beats){
     const origin=whales[0].localToWorld(v(-.26,1.59,0));beacon.position.copy(origin);
     const flash=Math.max(...pulses.map(age=>Math.exp(-((age-.14)**2)/.030)));
     beacon.visible=form>.70;beacon.scale.setScalar(.034+.072*flash);
+    // The observatory sends two expanding wavefronts in the direction of each reply.
+    calls.forEach((ring,i)=>{
+      const j=Math.floor(i/2),age=pulses[j]-.18*(i%2);
+      ring.visible=age>=0&&age<.88;if(!ring.visible)return;
+      const calf=whales[j+1].localToWorld(v(1.17,.29,.33));
+      const f=smooth(age,0,.88);ring.position.copy(origin).lerp(calf,f*.54);
+      ring.position.y+=.18*Math.sin(Math.PI*f);ring.lookAt(calf);
+      ring.scale.setScalar(.065+.58*f);ring.material.opacity=.76*(1-f)*smooth(age,0,.07);
+    });
     links.forEach(({line,geometry,coords,distances,m,light},j)=>{
       const age=pulses[j];line.visible=light.visible=age>0&&age<1.49;if(!line.visible)return;
       const target=whales[j+1].localToWorld(v(1.17,.29,.33)),via=origin.clone().lerp(target,.55);

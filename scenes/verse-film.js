@@ -21,13 +21,13 @@ function createFirstVerse(T,renderer,timeline) {
   outgoing.samples=target.samples;
   let cachedCut=-1;
   const transition={value:1},origin={value:new T.Vector2()};
-  const uniforms={pullback:{value:false},previous:{value:outgoing.texture},transition,origin,image:{value:target.texture},depth:{value:target.depthTexture},
+  const uniforms={edit:{value:0},previous:{value:outgoing.texture},transition,origin,image:{value:target.texture},depth:{value:target.depthTexture},
     depthSweep:{value:-1},iris:{value:0}};
   const post=new T.Scene(), postCamera=new T.Camera();
   const material=new T.ShaderMaterial({uniforms,depthWrite:false,depthTest:false,
     vertexShader:'varying vec2 coord;void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader:`
-      varying vec2 coord;uniform sampler2D image,depth,previous;uniform float depthSweep,iris,transition;uniform vec2 origin;uniform bool pullback;
+      varying vec2 coord;uniform sampler2D image,depth,previous;uniform float depthSweep,iris,transition;uniform vec2 origin;uniform int edit;
       void main(){
         vec3 c=texture2D(image,coord).rgb;
         if(depthSweep>=0.){
@@ -40,7 +40,7 @@ function createFirstVerse(T,renderer,timeline) {
           c=mix(c,map,.96*strip);
           c=mix(c,vec3(1.,.73,.38),1.-smoothstep(.001,.003,abs(abs(s)-.105)));
         }
-        if(pullback && transition<1.){
+        if(edit==2 && transition<1.){
           // Pull out of the plotting image through the actual TX-2 glass.
           // Outside the bezel only the incoming set is visible.
           vec2 lo=vec2(540./1600.,321./900.),size=vec2(664./1600.,412./900.);
@@ -57,7 +57,19 @@ function createFirstVerse(T,renderer,timeline) {
           vec2 aspect=vec2(1.7778,1.);
           float extent=length(max(origin,1.-origin)*aspect);
           float radius=length((coord-origin)*aspect)/extent;
-          float reveal=smoothstep(radius-.34,radius+.34,mix(-.34,1.34,transition));
+          float reveal;
+          if(edit==4){
+            vec2 cell=(floor(coord*vec2(60.,34.))+.5)/vec2(60.,34.);
+            float row=(1.-cell.x)*.73+(1.-cell.y)*.27;
+            reveal=smoothstep(row-.065,row+.065,mix(-.08,1.08,transition));
+          }else if(edit==1){
+            float wave=mix(-.10,1.10,transition)-radius;
+            reveal=smoothstep(-.085,.085,wave);
+            c+=vec3(.096,.16,.085)*exp(-abs(wave)*74.);
+          }else{
+            float feather=edit==6?.105:.23;
+            reveal=smoothstep(radius-feather,radius+feather,mix(-feather,1.+feather,transition));
+          }
           c=mix(texture2D(previous,coord).rgb,c,reveal);
         }
         if(iris>0.){
@@ -77,7 +89,7 @@ function createFirstVerse(T,renderer,timeline) {
   function renderCel(time) {
     const i=Math.max(0,cues.findLastIndex(c=>time>=c.start));
     const cut=cues[i].start,handoff=handoffs[i];
-    uniforms.pullback.value=i===2;
+    uniforms.edit.value=i;
     transition.value=handoff?art.phase(time,cut,cut+handoff.seconds):1;
     if(transition.value<1){
       origin.value.set(handoff.x/1600,1-handoff.y/900);

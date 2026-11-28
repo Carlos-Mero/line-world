@@ -51,6 +51,11 @@ function createBridgeStage(T,renderer,art,world,images,cues){
     const ray=group(survey);
     rod(ray,start.toArray(),end.toArray(),.013,beamInk[i%2],6);
     for(const [dx,dy] of [[-.41,-.37],[.33,.28]])line3(ray,[start,end.clone().add(v(dx,dy,-.03))],i%2?0x6ac5cb:0xffbb65,.56);
+    const focus=end.clone().sub(start).multiplyScalar(.35).add(start);
+    const dir=end.clone().sub(start).normalize(),side=v(0,1,0).cross(dir).normalize(),up=dir.clone().cross(side);
+    const gateCorners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y])=>focus.clone().addScaledVector(side,.255*x).addScaledVector(up,.165*y));
+    line3(ray,[...gateCorners,gateCorners[0]],i%2?0x73bebc:0xe9bb69,.76);
+    for(const corner of gateCorners)line3(ray,[start,corner],0x679b9a,.64);
     signals.push({ray,start});
     for(let k=0;k<6;k++){const b=orb(survey,0,0,0,.052,.052,.052,sampleInk[i%2]);bulbs.push({b,start,end,offset:k/6+i*.11,i});}
   }
@@ -107,6 +112,9 @@ function createBridgeStage(T,renderer,art,world,images,cues){
       const a=p[0].clone().lerp(p[3],s),b=p[1].clone().lerp(p[2],s);a.z+=.008;b.z+=.008;
       rod(frame,a.toArray(),b.toArray(),.010,mat.sea,5);
     }
+    // Tension wires join opposite corners of the recovered sail quadrilateral.
+    line3(frame,[p[0],p[2]],0xb36549,.90);
+    line3(frame,[p[1],p[3]],0xb36549,.90);
     vanes.push(frame);
   }
   orb(draft,hub.x,hub.y,hub.z,.139,.139,.139,mat.ochre);

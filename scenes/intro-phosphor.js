@@ -64,6 +64,7 @@ function createIntroPhosphor(THREE, timeline) {
     uAge: {value: -1},
     uTrail: {value: 0}, uAfterglow:{value:0},uSignature:{value:0},
     uAccent: {value: 0},
+    uImpact: {value:new THREE.Vector2(0,-10)},
     uCourt: {value: new THREE.Vector3()}
   };
   const material = new THREE.ShaderMaterial({
@@ -89,7 +90,7 @@ function createIntroPhosphor(THREE, timeline) {
       uniform float uAge,uBlend;uniform vec2 uFrame;uniform sampler2D uPortal;
       uniform float uTrail,uAfterglow,uSignature;
       uniform float uAccent;
-      uniform vec3 uCourt;
+      uniform vec3 uCourt;uniform vec2 uImpact;
 
       float segmentDistance(vec2 p, vec2 a, vec2 b) {
         vec2 v = b - a;
@@ -153,6 +154,15 @@ function createIntroPhosphor(THREE, timeline) {
           color += green * (1.16 + ignition) * halo * energize;
           color += vec3(0.001, 0.006, 0.002) * (1.0 - r2);
 
+          float warm=exp(-uAge*3.4);
+          float focus=exp(-abs(spot-(.055+.16*warm))*110.);
+          color+=green*.36*warm*focus;
+          // A briefly re-excited strip of phosphor marks the actual landing point.
+          if(uImpact.y>=0. && uImpact.y<.46){
+            float age=uImpact.y,dx=abs(p.x-uImpact.x);
+            float trace=exp(-abs(dx-age*.36)*54.)*exp(-abs(p.y+.34)*106.);
+            color+=vec3(.35,1.,.42)*trace*exp(-6.*age);
+          }
           if (uTrail > 0.0) {
             float tail = 0.0, mist = 0.0;
             for (int i = 0; i < 8; i++) {
@@ -184,6 +194,8 @@ function createIntroPhosphor(THREE, timeline) {
           float phosphor=1.-.12*smoothstep(.1,.69,abs(sin(p.y*132.)))*clamp(.008/pixel,0.,1.);
           color+=vec3(.044,.71,.18)*uAfterglow*scatter*phosphor;
           color+=vec3(.29,1.06,.41)*uAfterglow*exp(-spot*33.);
+          float returnRing=exp(-abs(spot-.062-.26*uAfterglow)*33.);
+          color+=vec3(.012,.16,.043)*returnRing*uAfterglow;
           // One last horizontal deflection accompanies the writing of the title.
           vec2 tip=vec2(-.73*smoothstep(0.,1.,uSignature),0.);
           float trace=segmentDistance(p,vec2(0.),tip);
@@ -211,6 +223,8 @@ function createIntroPhosphor(THREE, timeline) {
     uniforms.uTrail.value = smooth(fraction(secondAge, 0, 0.12));
     const attack = powerCue.hits[6][1];
     uniforms.uAccent.value = time < attack ? 0 : Math.exp(-5 * (time - attack));
+    const bounce=rally.findLast(k=>k.time<=time && k.y===floorY);
+    uniforms.uImpact.value.set(bounce?.x??0,bounce?time-bounce.time:-1);
     const net = smooth(fraction(time, gameCue.start, netDrawn));
     const left = smooth(fraction(time, netDrawn, leftDrawn));
     const sweep = smooth(fraction(time, leftDrawn, service));

@@ -136,6 +136,10 @@ function createCeramicShots(a,cues){
         float band=1.-smoothstep(.033,.042,abs(y-wave));
         paint=mix(paint,cobalt,max(band,1.-smoothstep(.014,.021,abs(y+.52))));
         paint=mix(paint,coral,1.-smoothstep(.012,.019,abs(y+.57)));
+        // A band of kiln-stamped lozenges wraps around the belly in model space.
+        vec2 stamp=vec2(fract(lon*6.366+.5)-.5,(y+.26)*8.);
+        float diamond=abs(stamp.x)+abs(stamp.y);
+        paint=mix(paint,cobalt,.78*(1.-smoothstep(.034,.077,abs(diamond-.26))));
         paint=mix(paint,cobalt,step(.72,y)*.89);
         paint=mix(paint,ivory,step(.84,y));paint=mix(paint,cobalt,step(.91,y));
         // Folded-paper maker's mark fired into the glaze, repeated by longitude.
@@ -167,6 +171,18 @@ function createCeramicShots(a,cues){
       #include <colorspace_fragment>
     }`}));
   pot.add(contour);
+  // Visible vertex samples on the lit hemisphere show where Gouraud evaluates light.
+  const sampleGeo=new T.BufferGeometry(),samplePoints=[];
+  const ico=new T.IcosahedronGeometry(136,2),unique=new Set();
+  const p=new T.Vector3();
+  for(let i=0;i<ico.attributes.position.count;i++){
+    p.fromBufferAttribute(ico.attributes.position,i);
+    const key=p.toArray().map(Math.round).join(',');
+    if(p.z>45&&!unique.has(key)){samplePoints.push(...p.toArray());unique.add(key);}
+  }
+  ico.dispose();sampleGeo.setAttribute('position',new T.Float32BufferAttribute(samplePoints,3));
+  const samples=new T.Points(sampleGeo,new T.PointsMaterial({color:0xffdc97,size:4.8,transparent:true,depthWrite:false}));
+  gouraud.add(samples);
   const normals=new T.Group();studio.add(normals);
   for(const angle of [-1.65,-1.30,-.95,-.60,-.25]){
     const x=1070+181*Math.cos(angle),y=395+181*Math.sin(angle);
@@ -182,6 +198,7 @@ function createCeramicShots(a,cues){
     gouraud.rotation.y=.30+.30*sweep;
     const annotated=ease(phase(t,study.hits[5][1],study.hits[6][1]));
     const isolate=ease(phase(t,study.hits[8][1],tea.hits[4][1]+.14));
+    samples.material.opacity=(.35+.55*sweep)*(1-isolate);
     labels.material.opacity=1-isolate;
     for(const arrow of normals.children)arrow.material.opacity=annotated*(1-isolate);
     normals.visible=annotated>0&&isolate<1;

@@ -260,6 +260,9 @@ function createIntroRoom(THREE, kit) {
     zCylinder(reel,0,0,-.021,.288,.049,rubber,48);
     mesh(reel,spoolFaceGeometry,spoolSurface,0,0,.007);
     mesh(reel,flangeGeometry,aluminium,0,0,.018);
+    // The radial leader splice and opposing balance weight make the reel speed legible.
+    box(reel,.177,.065,.032,.124,.018,.003,ivory);
+    box(reel,.135,.065,.034,.013,.018,.003,rust);
     // Enamel registration marks rotate with the supply and take-up reels.
     for(const [start,angle,colour] of [[.13,1.07,0xec7159],[1.28,.14,0xec7159],[3.23,.59,0x50abae]]) {
       mesh(reel,new THREE.RingGeometry(.282,.296,36,1,start,angle),mat(colour,.8,.02),0,0,.0305);
@@ -295,6 +298,15 @@ function createIntroRoom(THREE, kit) {
   // The brown tape passes over the guides, the read head and the capstan.
   const guidePoints=[[-.645,1.49,.134],[-.671,1.28,.135],[-.642,1.204,.135],[-.544,1.178,.135],[-.40,1.207,.135],[-.32,1.245,.135],[-.235,1.236,.135],[-.13,1.194,.135],[.16,1.194,.135],[.28,1.232,.135],[.392,1.219,.135],[.519,1.174,.135],[.618,1.19,.135],[.656,1.26,.135],[.643,1.48,.135]];
   pipe(tape,guidePoints,.009,mat(0x955456,.48,.14));
+  const tapePath=new THREE.CatmullRomCurve3(guidePoints.map(v=>new THREE.Vector3(...v)));
+  const splice=box(tape,0,0,0,.035,.013,.009,ivory);
+  const tangent=new THREE.Vector3();
+  room.userData.splice=splice;
+  room.userData.feedTape=t=>{
+    const f=(.27+.63*t)%1;
+    tapePath.getPointAt(f,splice.position);splice.position.z+=.010;
+    tapePath.getTangentAt(f,tangent);splice.rotation.z=Math.atan2(tangent.y,tangent.x);
+  };
   for(const [x,y,r] of [[-.62,1.25,.056],[-.31,1.21,.044],[-.12,1.22,.034],[.31,1.19,.046],[.59,1.24,.058]]){
     zCylinder(tape,x,y,.094,r,.073,edge,20);
     zCylinder(tape,x,y,.134,r*.86,.028,soot,20);
@@ -382,6 +394,7 @@ function createIntroRoom(THREE, kit) {
   }
   const gridGeometry=new THREE.TubeGeometry(new ValveGrid(),96,.00115,4,false);
   const filamentLevels=[0xff9455,0xffbd64,0xff8957,0xffaf52].map(color=>new THREE.MeshBasicMaterial({color,toneMapped:false}));
+  room.userData.heaters=filamentLevels;
   const heaterGeometry=new THREE.CylinderGeometry(.0017,.0017,.085,6);
   const hotBead=new THREE.SphereGeometry(.0034,7,5);
   const decalGeometry=new THREE.CylinderGeometry(.061,.061,.032,14,1,true,-1.02,1.72);
@@ -435,7 +448,16 @@ function createIntroRoom(THREE, kit) {
   for(const y of [1.36,1.75]){
     box(valves,0,y-.016,.108,1.42,.052,.216,darkEnamel,.008);
     box(valves,0,y-.011,.224,1.44,.047,.025,vermilion,.004);
-    for(let i=0;i<8;i++) tube(valves,-.573+i*.163,y,.132,i+(y>1.5?3:0));
+    for(let i=0;i<8;i++){
+      const x=-.573+i*.163;
+      tube(valves,x,y,.132,i+(y>1.5?3:0));
+      const tile=painted(128,42,(c)=>{
+        c.fillStyle='#f6deb0';c.fillRect(0,0,128,42);
+        c.fillStyle='#394e55';c.fillRect(3,3,8,36);
+        c.font='bold 30px monospace';c.textAlign='center';c.fillText((y>1.5?'B':'A')+'0'+(i+1),71,31);
+      });
+      face(valves,x,y-.010,.239,.111,.036,tile);
+    }
   }
   for(const x of [-.739,.739])box(valves,x,1.705,.142,.032,.86,.24,edge,.005);
   box(valves,0,2.151,.117,1.51,.065,.211,vermilion,.007);

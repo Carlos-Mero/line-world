@@ -52,11 +52,19 @@ function createBridgeFilm(T,renderer,timeline){
           if(cut==5.)c+=vec3(.16,.11,.047)*(1.-smoothstep(.002,.017,abs(delta)));
         }
         if(close>0.){
-          float dist=length((p-seed)*vec2(1.77778,1.)),rad=mix(1.54,.0,close);
+          float dist=length((p-seed)*vec2(1.77778,1.)),rad=mix(1.54,-.014,close);
           c*=1.-smoothstep(rad-.019,rad+.008,dist);
           c+=vec3(.95,.64,.27)*smoothstep(.65,.91,close)*(1.-smoothstep(.001,.006,dist))*(1.-smoothstep(.93,1.,close));
         }
-        gl_FragColor=vec4(c*light,1.);
+        if(light<1.){
+          // A six-blade camera iris takes the first exposure of the miniature.
+          // Work around the hub so the subject appears before the tripods.
+          vec2 d=(p-vec2(.53,.59))*vec2(1.77778,1.);
+          float theta=atan(d.y,d.x),blade=cos(mod(theta+.27*light+.523599,1.047198)-.523599);
+          float edge=mix(-.085,1.26,light)-length(d)*blade;
+          c*=smoothstep(-.067,.067,edge);
+        }
+        gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`});
   const screen=new T.Scene(),quad=new T.Mesh(new T.PlaneGeometry(2,2),material),cam=new T.Camera();quad.frustumCulled=false;screen.add(quad);
@@ -74,7 +82,7 @@ function createBridgeFilm(T,renderer,timeline){
     if(edit&&(i===1||i===2))u.printAspect.value=bench.printRect(i===1,u.print.value);
     u.cut.value=edit?.to||0;u.amount.value=edit?art.ease(art.phase(t,cues[i].start-edit.lead,cues[i].start+edit.tail)):1;
     u.close.value=art.ease(art.phase(t,cues[7].hits.at(-1)[1]+.11,range.end-.055));
-    u.light.value=art.ease(art.phase(t,range.start,range.start+.21))*(1-art.ease(art.phase(t,range.end-.13,range.end-.034)));
+    u.light.value=art.ease(art.phase(t,range.start,range.start+.43));
     renderer.setRenderTarget(null);renderer.render(screen,cam);
     return 1-art.ease(art.phase(u.close.value,.20,.93));
   },dispose(){stage.dispose();bench.dispose();images.dispose();world.dispose();current.dispose();previous.dispose();quad.geometry.dispose();material.dispose();}};

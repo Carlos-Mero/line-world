@@ -47,6 +47,8 @@ function createOutroButterfly(T,k,stage,s){
         paper=mix(paper,vec3(.77,.45,.22),.78*(1.-smoothstep(.005,.015,trim)));
         float stamp=abs(abs(plan.x-.52)+.60*abs(plan.y+.18)-.073);
         paper=mix(paper,vec3(.16,.43,.47),1.-smoothstep(.004,.014,stamp));
+        float creaseTicks=(1.-smoothstep(.003,.013,abs(foldSide-.062)))*step(.48,fract((plan.y+.35)*11.));
+        paper=mix(paper,vec3(.64,.35,.16),.89*creaseTicks);
         paper=mix(paper,vec3(.20,.41,.48),pencil*.76);
         paper+=vec3(.46,.27,.10)*(1.-smoothstep(.012,.076,abs(reveal)));
         if(reveal<0.)paper=mix(vec3(.18,.57,.59),vec3(1.,.76,.37),pencil);
@@ -150,6 +152,13 @@ function createOutroButterfly(T,k,stage,s){
     for(let i=0;i<3;i++){const l=mesh(g,leafGeo,leafMat);l.position.copy(mid).multiplyScalar(.43+.37*i);l.rotation.set(-.67,1.5+j*1.27+i*2.4,0);l.scale.setScalar(.74+.24*i);}
     batchLabGeometry(T,g);blooms.push(g);
   });
+  // Pollen rises in little helices from the actual flowers when the wings open.
+  const pollenCount=72,pollenGeometry=keep(new T.BufferGeometry());
+  const pollenPositions=new T.BufferAttribute(new Float32Array(3*pollenCount),3).setUsage(T.DynamicDrawUsage);
+  pollenGeometry.setAttribute('position',pollenPositions);
+  const pollen=new T.Points(pollenGeometry,keep(new T.PointsMaterial({color:0xffda91,size:.034,
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending})));
+  pollen.frustumCulled=false;stage.add(pollen);
   const family=[];
   for(let j=0;j<4;j++){
     const moth=group(stage),wings=[];
@@ -189,6 +198,16 @@ function createOutroButterfly(T,k,stage,s){
     registrations.children.forEach((g,j)=>g.scale.setScalar(smooth(t,s.compute+.11*j,s.compute+.40+.11*j)*(1-smooth(t,s.graphics+.30+.11*j,s.where+.07))));
     garden.visible=t>s.imagine-.09;
     if(garden.visible)blooms.forEach((g,j)=>{const f=smooth(t,s.imagine-.09+.08*j,s.imagine+.91+.08*j);g.scale.set(.43+.57*f,Math.max(.0001,f),.45+.55*f);g.visible=f>.001;});
+    pollen.visible=life>.10;
+    if(pollen.visible){
+      const age=t-s.imagine;
+      for(let j=0;j<pollenCount;j++){
+        const [x,z,stem]=planting[j%planting.length],f=(Math.max(0,age)*.41+j*.618034)%1;
+        const a=5.2*f+j*2.4,wind=f*(.22+.68*f);
+        pollenPositions.setXYZ(j,x+wind+.23*f*Math.cos(a),.28+stem+f*1.03,z+.26*f*Math.sin(a));
+      }
+      pollenPositions.needsUpdate=true;pollen.material.opacity=.76*smooth(life,.1,.85);
+    }
     family.forEach(({moth,wings},j)=>{
       const birth=s.imagine+.56+.28*j,f=smooth(t,birth,s.end-.10),side=j%2?1:-1;
       moth.visible=f>.001;if(!moth.visible)return;

@@ -127,6 +127,7 @@ function createVerseWorkshop(T,art,cues) {
   }
   // A raised gallery crosses the second room. The camera runs under it into
   // a vaulted last room; the two spaces have different floor heights in view.
+  const flags=[];
   const pennant=profile([[-.32,.52],[.32,.52],[.32,-.29],[0,-.53],[-.32,-.29]],.028,0);
   for(const side of [-1,1]){
     for(let k=0;k<5;k++){
@@ -135,6 +136,7 @@ function createVerseWorkshop(T,art,cues) {
       for(let f=0;f<3;f++)box(gate,x-side*.038,2.57,z-.63+f*.62,.38,.31,.27,'cream');
       if(k%2===0){
         const flag=group(gate,x-side*.23,2.81,z+.83);
+        flags.push(flag);
         mesh(flag,pennant,'red',0,-.36,0);mesh(flag,starShape,'ochre',0,-.37,.044,.17,.17,.08);
         box(flag,0,.16,0,.77,.065,.072,'ochre');
       }
@@ -179,6 +181,22 @@ function createVerseWorkshop(T,art,cues) {
       mesh(leaf,a,['blue','jade','mint'][(i+j)%3],x,y,.097);mesh(leaf,b,['mint','blue','jade'][(i*2+j)%3],x,y,.098);
     }
     box(leaf,side*.10,1.72,.16,.08,.71,.10,'ochre');
+  }
+  const gameCue=cues[5];
+  const quake=gameCue.hits.find(([at])=>at===gameCue.text.indexOf('Quake'))[1];
+  const pickups=[];
+  const pickupShape=new T.Shape();
+  for(let j=0;j<10;j++){
+    const a=Math.PI*.5+j*Math.PI/5,r=j%2?.46:1;
+    if(j)pickupShape.lineTo(r*Math.cos(a),r*Math.sin(a));else pickupShape.moveTo(0,1);
+  }
+  pickupShape.closePath();
+  const cutout=save(new T.ShapeGeometry(pickupShape));
+  for(const [j,z] of [-3.3,-10.8,-17.2].entries()){
+    const g=group(gate,j%2?-.98:1.03,1.62,z);
+    const flat=mesh(g,cutout,'ochre',0,0,.06,.28,.28,1);
+    const solid=mesh(g,starShape,'ochre',0,0,0,.28,.28,1.65);
+    pickups.push({g,flat,solid,z});
   }
   const endGate=group(gate,0,0,-23);
   box(endGate,0,1.8,0,5.8,3.6,.42,'deep');box(endGate,0,3.68,0,6,.16,.6,'ochre');
@@ -234,6 +252,9 @@ function createVerseWorkshop(T,art,cues) {
   const mouth=profile([[-.12,0],[.12,.015],[.078,-.065],[.003,-.09],[-.083,-.066]],.015,.008);mesh(head,mouth,'ink',0,-.108,.452);
   const antenna=group(head,.16,.40,-.01);antenna.rotation.z=-.26;
   cyl(antenna,0,.16,0,.032,.34,'deep');orb(antenna,0,.36,0,.106,.106,.106,'red');
+  // The three telescoping brass collars expose the spring as the head recoils.
+  const collars=[];
+  for(let j=0;j<3;j++)collars.push(cyl(antenna,0,.11+j*.052,0,.048-j*.004,.029,'ochre'));
   const arms=[],legs=[];
   for(const side of [-1,1]){
     const a=group(torso,side*.58,.27,0);arms.push(a);
@@ -371,6 +392,11 @@ function createVerseWorkshop(T,art,cues) {
       path.add(new T.LineCurve3(new T.Vector3(...bus[i-1],.056),new T.Vector3(...bus[i],.056)));
     return path;
   });
+  const activityLamps=[];
+  for(let j=0;j<8;j++){
+    coin(card,.65+.205*j,-.31,.13,.053,.032,'ink');
+    activityLamps.push(coin(card,.65+.205*j,-.31,.154,.032,.018,'cream'));
+  }
   const packets=[];
   const triangle=profile([[-.049,-.023],[.054,0],[-.049,.023]],.012,.004);
   for(let i=0;i<12;i++)packets.push(mesh(card,triangle,i%3?'ochre':'cream',0,0,.052));
@@ -381,6 +407,11 @@ function createVerseWorkshop(T,art,cues) {
     const c=cues[4],d=cues[5],entry=ease(phase(t,c.start,c.end));
     const door=ease(phase(t,c.hits[5][1]-.10,c.hits[7][1]+.31));
     gatePanels.forEach((p,j)=>{p.position.x=(j?1:-1)*2.88*door;});
+    flags.forEach((flag,j)=>{
+      const breeze=(t-c.start)*3.7+j*.81;
+      flag.rotation.x=.13+.13*Math.sin(breeze);
+      flag.rotation.z=.055*Math.sin(breeze*.73);
+    });
     shadePaving(renderer,door);
     if(i===4){
       placeCam(gameCam,[1.0*(1-entry),2.02+.20*entry,9.9-5.60*entry],[0,2.81-.55*entry,-.05-2*entry],45+8*entry);
@@ -391,6 +422,15 @@ function createVerseWorkshop(T,art,cues) {
       placeCam(gameCam,[.69*swing,2.22-.31*p+.10*Math.sin(6*pi*p)*Math.sin(pi*p),distance],
         [.17*swing,2.26-.35*p,-2.05-20.95*ease(p)],53-12*ease(phase(p,.67,1)),.028*swing);
     }
+    const volume=ease(phase(t,quake-.04,quake+.46));
+    pickups.forEach(({g,flat,solid,z},j)=>{
+      g.visible=gameCam.position.z-z>.75;
+      g.position.y=1.62+.10*Math.sin(3.4*(t-c.start)+j*.90);
+      flat.visible=volume<.015;flat.quaternion.copy(gameCam.quaternion);
+      solid.visible=volume>=.015;
+      solid.scale.z=.02+1.63*volume;
+      solid.rotation.y=volume*(.90+2.9*(t-quake)+j*.40);
+    });
     renderer.render(gate,gameCam);
   }
   const palm=new T.Vector3(),ballStart=new T.Vector3(2.6,1.35,-.77);
@@ -405,6 +445,8 @@ function createVerseWorkshop(T,art,cues) {
     shadow.scale.set(1.65+.40*height,.86+.19*height,1);
     torso.rotation.z=-.08*preload+.045*recoil-.065*height;
     head.rotation.y=.05+.35*wake-.21*height;head.rotation.z=-.055+.10*toss-.08*height;
+    antenna.rotation.z=-.26+.25*recoil-.16*settle+.11*height;
+    collars.forEach((part,j)=>part.position.y=.10+j*(.050+.032*height-.019*preload));
     const blink=1-.93*Math.max(0,1-Math.abs(t-c.hits[7][1]-.05)/.09);
     eyes.forEach((e,i)=>{
       e.scale.y=blink;e.position.x=(i?1:-1)*.28+.044*Math.sin(pi*toss)+.022*wake;
@@ -433,6 +475,7 @@ function createVerseWorkshop(T,art,cues) {
     exposeToy(renderer,Math.floor(12*phase(t,c.hits[6][1],c.end)));
     rotor.rotation.z=-(age*3.5+age*age*5.7);
     screenUniforms.scan.value=1.06*ease(phase(t,c.hits[5][1],c.hits[10][1]));
+    activityLamps.forEach((lamp,j)=>{lamp.visible=((Math.floor((age*4+age*age*3)*8)-j+80)%8)<3;});
     packets.forEach((m,i)=>{
       const lane=i%4,k=(age*(.57+accelerate*.37)+Math.floor(i/4)/3+lane*.055)%1;
       routes[lane].getPoint(k,m.position);

@@ -45,7 +45,10 @@ function createOutroVoyage(T,k,score){
         c=mix(c,vec3(.91,.35,.42),.5+.48*sin(phase+.65));c=mix(c,vec3(1.,.67,.31),exp(-5.*r));
         float core=exp(-17.*r)+.75*exp(-77.*r);
         float gate=1.-smoothstep(spread*.99,spread*.99+.12,r);
-        vec3 emission=c*diskLight+core*vec3(1.,.82,.56);
+        // Bright stellar nurseries follow the dense side of each spiral arm.
+        float knots=smoothstep(.52,.73,noise(disk*47.+2.*n))*arm;
+        vec3 emission=c*diskLight+core*vec3(1.,.82,.56)
+          +vec3(.86,.32,.38)*knots*exp(-1.8*r)*smoothstep(.09,.22,r);
         gl_FragColor=vec4(emission,light*gate*(1.-smoothstep(.78,.99,r)));}` })));
   cloud.renderOrder=1;
   // Local generator, independent of other scenes' construction and seek order.

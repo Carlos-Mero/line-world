@@ -140,6 +140,14 @@ function createRapHarbour(k,cues,art){
   for(const x of [-2.73,-1.86])rod(coast,[x,.04,-.92],[x+.63,.37,-.92],.029,c.wood,6);
   for(const x of [.76,1.12]){const z=-2.66+(x-.76)*.50;
     orb(coast,x,.095,z,.085,.15,.085,c.coral);cyl(coast,x,.175,z,.063,.055,1,c.pale,10);}
+  // Ladder and lifesaving ring on the quay give the reflected lighthouse a human scale.
+  for(const x of [-2.57,-2.31])rod(coast,[x,-.26,-.77],[x,.66,-.77],.023,c.gold,6);
+  for(let j=0;j<5;j++)rod(coast,[-2.57,-.18+j*.18,-.77],[-2.31,-.18+j*.18,-.77],.018,c.copper,6);
+  const buoy=group(coast,-1.93,.65,-1.17);
+  for(let j=0;j<8;j++){
+    const arc=keep(new T.TorusGeometry(.147,.040,6,5,Math.PI/4));
+    mesh(buoy,arc,j%2?c.ivory:c.coral,0,0,0).rotation.z=j*Math.PI/4;
+  }
   const boat=group();
   function panel(parent,vertices,indices,mat){
     const geo=keep(new T.BufferGeometry());geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geo.setIndex(indices);
@@ -346,6 +354,12 @@ const rapHarbourShader=`
     vec2 delta=p.xz-touch;float r=length(delta),travel=r-1.20*wakeAge;
     float wave=smoothstep(0.,.12,wakeAge)*(1.-smoothstep(.57,1.23,wakeAge))*exp(-22.*travel*travel);
     slope+=wave*.082*sin(31.*travel)*delta/max(.01,r);
+    // Long ripples from the rocking hull bend the actual secondary rays.
+    vec2 hull=(p.xz-vec2(2.84,-2.57))*mat2(.91,-.41,.41,.91);
+    float hullR=length(hull*vec2(.82,1.60));
+    float envelope=smoothstep(.36,.63,hullR)*exp(-2.*max(0.,hullR-.56));
+    vec2 hullGrad=(hull*vec2(.6724,2.56))/max(.05,hullR);
+    slope+=.032*envelope*cos(19.*hullR-clock*3.65)*(mat2(.91,-.41,.41,.91)*hullGrad);
     vec3 n=normalize(vec3(slope.x,1.,slope.y));
     vec3 reflection=reflectedWorld(p+vec3(0,.003,0),reflect(d,n));
     float grazing=pow(1.-max(0.,dot(-d,n)),4.);

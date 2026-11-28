@@ -23,6 +23,12 @@ function createTransportNotebook(T,art,cues,renderer){
     const cx=327,cy=465;
     c.strokeStyle='#648c89';c.lineWidth=3;c.beginPath();c.ellipse(cx,cy,144,35,0,0,2*Math.PI);c.stroke();
     c.beginPath();c.ellipse(cx,cy,144,128,0,Math.PI,2*Math.PI);c.stroke();
+    // A cosine-weighted meridian fan gives the integration hemisphere scale.
+    for(let j=-3;j<=3;j++){
+      const cos=Math.cos(j*.35),sin=Math.sin(j*.35);
+      art.line(c,[[cx,cy],[cx+133*sin,cy-113*cos]],'#c3b898',1.8);
+      art.circle(c,cx+133*sin,cy-113*cos,2.9,'#a78565');
+    }
     c.setLineDash([7,7]);art.line(c,[[cx,cy],[cx,cy-150]],'#8c9f95',2);c.setLineDash([]);
     for(const [ax,ay,bx,by,col] of [[cx-98,cy-96,cx,cy,'#bb7664'],[cx,cy,cx+103,cy-112,'#548f8c']]){
       art.line(c,[[ax,ay],[bx,by]],col,4);
@@ -182,7 +188,9 @@ function createTransportNotebook(T,art,cues,renderer){
       float arrival=smoothstep(-.12,.06,front);
       vec3 diff=surface-hit;
       float radius2=dot(diff,diff)/(.084*.084);
-      float weight=gain*arrival*(.70*exp(-radius2)+.20*exp(-radius2*.16));
+      float r=sqrt(radius2),elapsed=max(0.,front);
+      float ring=exp(-18.*pow(r-.55-elapsed*2.5,2.))*exp(-2.8*elapsed);
+      float weight=gain*arrival*(.70*exp(-radius2)+.20*exp(-radius2*.16)+.55*ring);
       return vec4(mix(tint,vec3(1.4,1.16,.74),.58)*weight,weight);
     }
     vec3 followSamples(vec3 col,vec2 field){

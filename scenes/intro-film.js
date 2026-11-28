@@ -38,17 +38,22 @@ function createIntroCamera(T, timeline) {
   }));
   const camera = new T.PerspectiveCamera(40,16/9,.045,32);
   const target = new T.Vector3();
-  function place(time) {
+  const edits=[
+    {time:b[4],from:new T.Vector3(-2.70,1.70,-1.06),to:new T.Vector3(-2.70,1.70,-1.06)},
+    {time:b[8],from:new T.Vector3(-1.90,1.70,-1.06),to:new T.Vector3(2.96,1.89,-2.31)},
+    {time:b[11],from:new T.Vector3(2.96,1.89,-2.31),to:new T.Vector3(.75,1.70,.25)}
+  ];
+  function place(time,forced) {
     let n = shots.length-1;
     while (n > 0 && time < shots[n].start) n--;
-    const p = shots[n].path.evaluate(time);
+    const p = shots[forced??n].path.evaluate(time);
     camera.position.set(p[0],p[1],p[2]);
     target.set(p[3],p[4],p[5]);
     camera.lookAt(target);
     camera.fov = p[6];
     camera.updateProjectionMatrix();
   }
-  return {camera,place};
+  return {camera,place,edits};
 }
 
 function createLabLens(T, renderer, camera) {
@@ -58,7 +63,9 @@ function createLabLens(T, renderer, camera) {
   });
   target.samples = Math.min(4,renderer.capabilities.maxSamples);
   target.depthTexture = new T.DepthTexture(16,9,T.UnsignedIntType);
+  let previous;
   const uniforms = {
+    prior:{value:null},cut:{value:1},kind:{value:0},anchors:{value:new T.Vector4()},
     uImage:{value:target.texture}, uDepth:{value:target.depthTexture},
     uClip:{value:new T.Vector2(camera.near,camera.far)}, uPixel:{value:new T.Vector2()}
   };
@@ -69,7 +76,8 @@ function createLabLens(T, renderer, camera) {
       void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}
     `,
     fragmentShader:`
-      uniform sampler2D uImage, uDepth;
+      uniform sampler2D uImage, uDepth, prior;
+      uniform vec4 anchors;uniform float cut;uniform int kind;
       uniform vec2 uPixel, uClip;
       varying vec2 vUv;
       float eyeDepth(vec2 uv){
@@ -89,6 +97,18 @@ function createLabLens(T, renderer, camera) {
         vec3 line = vec3(.019,.029,.072) + colour * .085;
         gl_FragColor=vec4(mix(colour,line,ink*.79),1.);
         #include <colorspace_fragment>
+        if(cut<1.){
+          vec2 centre=mix(anchors.xy,anchors.zw,cut);
+          vec2 q=(vUv-centre)*vec2(1.77778,1.);
+          float reach=length(max(centre,1.-centre)*vec2(1.77778,1.));
+          float field=length(q)/reach;
+          // The reel opens through its hub, the moving tape carries a splice
+          // leftwards, and the warm valve glass hands off to the round CRT.
+          if(kind==1)field=1.-vUv.x+.16*(vUv.y-centre.y);
+          float wipe=smoothstep(field-.14,field+.14,mix(-.26,1.26,cut));
+          vec2 oldUV=mix(vUv,anchors.xy,.18*cut);
+          gl_FragColor.rgb=mix(texture2D(prior,oldUV).rgb,gl_FragColor.rgb,wipe);
+        }
       }
     `
   });
@@ -97,6 +117,14 @@ function createLabLens(T, renderer, camera) {
   const lensCamera = new T.Camera();
   return {
     uniforms,
+    save(w,h){
+      if(!previous||previous.image.width!==w||previous.image.height!==h){
+        previous?.dispose();previous=new T.FramebufferTexture(w,h);
+        previous.minFilter=previous.magFilter=T.LinearFilter;uniforms.prior.value=previous;
+      }
+      renderer.copyFramebufferToTexture(previous);
+    },
+    dispose(){previous?.dispose();target.depthTexture.dispose();target.dispose();post.children[0].geometry.dispose();material.dispose();},
     resize(w,h) { target.setSize(w,h); uniforms.uPixel.value.set(1/w,1/h); },
     draw(scene) {
       renderer.setRenderTarget(target);
@@ -130,11 +158,32 @@ function createMVFilm(canvas, timeline, sequence) {
     const kit = createLabKit(T);
     const room = createIntroRoom(T,kit);
     dressIntroLaboratory(T,kit,room);
+    // Motes are only illuminated inside the window projection used by the cel materials.
+    const daylightTime={value:0};
+    const dustGeometry=new T.BufferGeometry(),dust=[];
+    for(let i=0;i<310;i++){
+      dust.push(-4.65+7.1*((i*.61803399)%1),.4+2.8*((i*.41421356)%1),-2.7+6.2*((i*.75487767)%1));
+    }
+    dustGeometry.setAttribute('position',new T.Float32BufferAttribute(dust,3));
+    const motes=new T.Points(dustGeometry,new T.ShaderMaterial({
+      uniforms:{seconds:daylightTime,pixels:{value:720}},transparent:true,depthWrite:false,
+      vertexShader:`uniform float seconds,pixels;varying float glint;
+        void main(){vec3 p=position;float phase=dot(p,vec3(9.,5.,2.));
+          p+=vec3(.08*sin(phase+seconds*.54),.09*cos(phase*.6+seconds*.43),.06*sin(phase-seconds*.3));
+          vec2 pane=p.yz+(p.x+4.74)*vec2(.36,.42);
+          glint=smoothstep(1.48,1.85,pane.x)*(1.-smoothstep(3.21,3.6,pane.x))*(1.-smoothstep(2.4,2.7,abs(pane.y+.30)));
+          glint*=.20+.52*pow(.5+.5*sin(seconds*1.2+phase),3.);
+          vec4 eye=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*eye;
+          gl_PointSize=clamp(pixels*.009/max(.6,-eye.z),1.3,pixels*.006);}`,
+      fragmentShader:`varying float glint;void main(){vec2 p=2.*gl_PointCoord-1.;
+        gl_FragColor=vec4(1.,.90,.62,glint*(1.-smoothstep(.18,1.,dot(p,p))));}`
+    }));
+    motes.frustumCulled=false;scene.add(motes);
     const screen = createIntroPhosphor(T,timeline);
     const console = createIntroConsole(T,kit,screen.material).group;
     console.position.set(.75,0,.20);
     const reels = room.userData.reels || [];
-    batchLabGeometry(T,room,reels);
+    batchLabGeometry(T,room,[...reels,room.userData.splice]);
     batchLabGeometry(T,console,[console.userData.beamMeter]);
     reels.forEach(reel => batchLabGeometry(T,reel));
     scene.add(room,console);
@@ -142,11 +191,13 @@ function createMVFilm(canvas, timeline, sequence) {
     const director = createIntroCamera(T,timeline);
     const lens = createLabLens(T,renderer,director.camera);
     const end = timeline.sections[1].start;
+    const focus=new T.Vector3();
+    const rapStart=rapRange(timeline).start;
     const portalStart = timeline.beats[39];
     const portalEnd = end-.08;
     let verse, chorus, secondVerse, rap, bridge, finale, credits;
     let previousScene='', lastTime=-1, width=0, height=0, result={};
-    function renderTake(take,w,h) {
+    function renderTake(take,w,h,lyricLight=true) {
       const time=take.time;
       switch(take.scene){
         case 'garden':
@@ -155,12 +206,16 @@ function createMVFilm(canvas, timeline, sequence) {
         case 'outro':
         case 'finale':
           finale ??= createFinaleFilm(T,renderer,timeline);
-          return finale.draw(time,w,h);
+          return finale.draw(time,w,h,lyricLight);
         case 'bridge':
           bridge ??= createBridgeFilm(T,renderer,timeline);
           return bridge.draw(time,w,h);
         case 'rap':
           rap ??= createRapFilm(T,renderer,timeline);
+          if(time<rapStart+.48){
+            secondVerse??=createSecondVerse(T,renderer,timeline);
+            return rap.draw(time,w,h,secondVerse.chipPlate(time,w,h));
+          }
           return rap.draw(time,w,h);
         case 'verse2':
           secondVerse ??= createSecondVerse(T,renderer,timeline);
@@ -174,11 +229,28 @@ function createMVFilm(canvas, timeline, sequence) {
       }
       const blend=T.MathUtils.smoothstep(time,portalStart,portalEnd);
       screen.portal(verse?.texture,blend,w,h);
-      director.place(time);
       screen.update(time);
+      const cut=director.edits.findIndex(s=>time>=s.time-.14 && time<s.time+.17);
+      lens.uniforms.cut.value=1;
+      if(cut>=0){
+        const edit=director.edits[cut],origin=lens.uniforms.anchors.value;
+        director.place(time,cut);paintRoom(time);lens.save(w,h);
+        focus.copy(edit.from).project(director.camera);origin.setX(.5+.5*focus.x);origin.setY(.5+.5*focus.y);
+        director.place(time,cut+1);director.camera.updateMatrixWorld();
+        focus.copy(edit.to).project(director.camera);origin.setZ(.5+.5*focus.x);origin.setW(.5+.5*focus.y);
+        lens.uniforms.kind.value=cut;
+        lens.uniforms.cut.value=T.MathUtils.smoothstep(time,edit.time-.14,edit.time+.17);
+      }else director.place(time);
       paintRoom(time);
     }
     function paintRoom(time,glow=0){
+      room.userData.feedTape(time);
+      daylightTime.value=time;
+      motes.material.uniforms.pixels.value=height;
+      room.userData.heaters.forEach((m,i)=>{
+        const phase=.5+.5*Math.cos(2.35*time+i*1.68);
+        m.color.setRGB(1.,.20+.27*phase,.045+.08*phase);
+      });
       const age=Math.max(0,time-timeline.cues[0].start);
       console.userData.beamMeter.rotation.z=1.02-1.29*(1-Math.exp(-age*3.7)*Math.cos(age*7.8));
       kit.beamLight.value=.65*T.MathUtils.smoothstep(time,timeline.cues[0].start,timeline.cues[0].start+.35)+.29*glow;
@@ -198,7 +270,7 @@ function createMVFilm(canvas, timeline, sequence) {
       const age=t-score.room;
       const glow=eased*(.38+.37*Math.exp(-4.5*phase)+.13*Math.cos(age*4.9)+.055*Math.cos(age*12.3));
       screen.portal(null,0,width,height);screen.update(rewind,glow,T.MathUtils.clamp((t-score.title)/.92,0,1));
-      paintRoom(rewind,glow);
+      lens.uniforms.cut.value=1;paintRoom(rewind,glow);
     }
     function draw(take,cssWidth,cssHeight){
       const dpr=Math.min(window.devicePixelRatio||1,1.75,1920/cssWidth);
@@ -211,11 +283,11 @@ function createMVFilm(canvas, timeline, sequence) {
       previousScene=take.scene;lastTime=take.time;
       if(take.scene==='credits'){
         credits??=createCreditsFilm(T,renderer,sequence.credits);
-        result=credits.draw(take.time,w,h,t=>renderTake(sequence.at(t),w,h),returnToRoom);
+        result=credits.draw(take.time,w,h,t=>renderTake(sequence.at(t),w,h,false),returnToRoom);
       }else result={fade:renderTake(take,w,h)};
       return result;
     }
-    return {draw,device,dispose(){credits?.dispose();chorus?.dispose();secondVerse?.dispose();rap?.dispose();bridge?.dispose();finale?.dispose();renderer.dispose();}};
+    return {draw,device,dispose(){dustGeometry.dispose();motes.material.dispose();lens.dispose();credits?.dispose();chorus?.dispose();secondVerse?.dispose();rap?.dispose();bridge?.dispose();finale?.dispose();renderer.dispose();}};
   } catch (error) {
     renderer.dispose();
     throw error;

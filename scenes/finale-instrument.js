@@ -57,6 +57,11 @@ function createFinaleInstrument(T,k){
         inlay=mix(inlay,vec3(1.,.85,.48),1.-smoothstep(.014,.026,stars));
         inlay+=vec3(.50,.34,.13)*(1.-smoothstep(.006,.035,ink))*exp(-abs(uv.x-mix(-.7,.66,tilt))*9.)*tilt;
         c=mix(c,inlay,cartouche);
+        // The ceramicist's folded dart survives on the opposite shoulder.
+        vec2 maker=vec2(fract(a*1.27324+.42)-.5,(y-.16)*1.12);
+        float seal=min(pen(maker,vec2(-.19,.09),vec2(.19,.064)),pen(maker,vec2(.19,.064),vec2(-.09,-.12)));
+        seal=min(seal,min(pen(maker,vec2(-.09,-.12),vec2(-.19,.09)),pen(maker,vec2(-.13,-.008),vec2(.19,.064))));
+        c=mix(c,jade,.84*(1.-smoothstep(.005,.014,seal)));
         c=mix(c,jade,1.-smoothstep(.008,.020,abs(y-.53)));
         float ribbon=abs(y-.31-.020*cos(12.*a));c=mix(c,vec3(.26,.45,.44),.63*(1.-smoothstep(.003,.009,ribbon)));
         vec2 fleck=vec2((fract(a*2.55+.18)-.5)*1.30,(y-.33)*1.8);
@@ -183,7 +188,17 @@ function createFinaleInstrument(T,k){
           fade=1.-f;edge=position.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(p.x,.012,p.y,1.);}`,
       fragmentShader:`varying float fade,edge;uniform vec3 tint;void main(){
         gl_FragColor=vec4(tint,fade*.90*(1.-smoothstep(.50,1.,abs(edge))));}` })));wake.frustumCulled=false;
-    satellites.push({body,r,semiMinor,eccentric,sweep});
+    // Two equal-time sectors show the areal law swept from the occupied focus.
+    const fans=[];
+    if(j===1)for(let f=0;f<2;f++){
+      const geom=keep(new T.BufferGeometry()),coords=new T.BufferAttribute(new Float32Array(26*3),3);
+      coords.setUsage(T.DynamicDrawUsage);geom.setAttribute('position',coords);
+      const faces=[];for(let i=1;i<25;i++)faces.push(0,i,i+1);
+      geom.setIndex(faces);
+      const pigment=keep(new T.MeshBasicMaterial({color:f?0x76d2cb:0xffbe74,side:T.DoubleSide,transparent:true,depthWrite:false}));
+      const fan=mesh(orbit,geom,pigment);fan.frustumCulled=false;fans.push({coords,pigment});
+    }
+    satellites.push({body,r,semiMinor,eccentric,sweep,fans});
   }
   const dial=group(frame);dial.position.y=-.20;ring(dial,4.48,.043,mat.gold);ring(dial,4.60,.013,mat.ice);
   const ticks=[];
@@ -196,12 +211,20 @@ function createFinaleInstrument(T,k){
     frame.position.y=-2.66-1.68*(1-rise);frame.scale.setScalar(.04+.96*rise);
     ignition.visible=charge>0&&charge<1;chargeMat.uniforms.travel.value=1.26*charge;
     gears.forEach(({g,offset,drive:ratio})=>g.rotation.y=offset+drive*ratio);
-    satellites.forEach(({body,r,semiMinor,eccentric,sweep},j)=>{
+    satellites.forEach(({body,r,semiMinor,eccentric,sweep,fans},j)=>{
       const start=[.33,2.86,4.15][j],speed=4.8/Math.pow(r/2,1.5);
       function eccentricAnomaly(mean){
         let e=mean;for(let i=0;i<5;i++)e-=(e-eccentric*Math.sin(e)-mean)/(1-eccentric*Math.cos(e));return e;
       }
       const e=eccentricAnomaly(start+drive*speed);
+      fans.forEach(({coords,pigment},i)=>{
+        const head=start+drive*speed-i*1.25,span=Math.min(drive*speed,.43);
+        for(let j=0;j<=24;j++){
+          const q=eccentricAnomaly(head-span*j/24);
+          coords.setXYZ(j+1,r*(Math.cos(q)-eccentric),.007,semiMinor*Math.sin(q));
+        }
+        coords.needsUpdate=true;pigment.opacity=.29*T.MathUtils.smoothstep(drive,0,.32);
+      });
       sweep.angle.value=e;sweep.span.value=e-eccentricAnomaly(start+Math.max(0,drive-.49)*speed);
       body.position.set(r*(Math.cos(e)-eccentric),0,semiMinor*Math.sin(e));body.rotation.y=t*.34;
     });

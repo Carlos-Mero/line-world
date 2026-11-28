@@ -11,10 +11,10 @@ function createRapFilm(T,renderer,timeline){
   let print,exhibit,harbour;
   const target=()=>new T.WebGLRenderTarget(16,9,{samples:Math.min(4,renderer.capabilities.maxSamples),depthBuffer:true});
   const current=target(),previous=target();
-  const u={now:{value:current.texture},then:{value:previous.texture},cut:{value:1},kind:{value:0},entry:{value:1},shutter:{value:0}};
+  const u={now:{value:current.texture},then:{value:previous.texture},cut:{value:1},kind:{value:0},entry:{value:1},board:{value:null},shutter:{value:0}};
   const m=new T.ShaderMaterial({uniforms:u,depthTest:false,depthWrite:false,
     vertexShader:'varying vec2 pos;void main(){pos=uv;gl_Position=vec4(position.xy,0.,1.);}',
-    fragmentShader:`varying vec2 pos;uniform sampler2D now,then;uniform float cut,kind,entry,shutter;
+    fragmentShader:`varying vec2 pos;uniform sampler2D now,then,board;uniform float cut,kind,entry,shutter;
       void main(){
         vec3 color=texture2D(now,pos).rgb;
         if(cut<1.){
@@ -46,7 +46,14 @@ function createRapFilm(T,renderer,timeline){
           float radius=mix(1.21,-.025,shutter);
           color*=1.-smoothstep(radius-.008,radius+.008,d);
         }
-        gl_FragColor=vec4(color*entry,1.);
+        if(entry<1.){
+          // The last GPU scan-out becomes the first pull of the shader press.
+          float address=pos.x+.10*(1.-pos.y)+.021*fract((1.-pos.y)*14.);
+          float delta=mix(-.06,1.18,entry)-address;
+          color=mix(texture2D(board,pos).rgb,color,smoothstep(-.034,.034,delta));
+          color+=vec3(.22,.30,.13)*exp(-abs(delta)*120.)*sin(entry*3.141593);
+        }
+        gl_FragColor=vec4(color,1.);
         #include <colorspace_fragment>
       }`});
   const scene=new T.Scene(),quad=new T.Mesh(new T.PlaneGeometry(2,2),m),cam=new T.Camera();quad.frustumCulled=false;scene.add(quad);
@@ -59,14 +66,14 @@ function createRapFilm(T,renderer,timeline){
     else if(i<6){exhibit??=createRapExhibit(kit,art,cues,renderer);exhibit.draw(renderer,i,t);}
     else{harbour??=createRapHarbour(kit,cues,art);harbour.draw(renderer,i,t,w,h);}
   }
-  return {draw(t,w,h){
+  return {draw(t,w,h,board=null){
     if(current.width!==w||current.height!==h){current.setSize(w,h);previous.setSize(w,h);}
     let i=Math.max(0,cues.findLastIndex(c=>c.start<=t));
     const edit=edits.find(e=>t>=cues[e.to].start-e.lead&&t<cues[e.to].start+e.tail);
     let cut=1;
     if(edit){i=edit.to;cut=art.ease(art.phase(t,cues[i].start-edit.lead,cues[i].start+edit.tail));paint(previous,i-1,t,w,h);}
     paint(current,i,t,w,h);
-    u.cut.value=cut;u.kind.value=edit?.kind||0;u.entry.value=art.ease(art.phase(t,range.start,range.start+.22));
+    u.cut.value=cut;u.kind.value=edit?.kind||0;u.board.value=board;u.entry.value=board?art.ease(art.phase(t,range.start,range.start+.48)):1;
     u.shutter.value=art.ease(art.phase(t,cues[7].hits.at(-1)[1]+.32,range.end-.04));
     renderer.setRenderTarget(null);renderer.render(scene,cam);
     return 1-art.ease(art.phase(u.shutter.value,.22,.91));

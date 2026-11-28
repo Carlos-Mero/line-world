@@ -45,7 +45,13 @@ function createSecondVerse(T,renderer,timeline){
             c=mix(prior,c,1.-smoothstep(r-.11,r+.11,blade));
           }
         }
-        gl_FragColor=vec4(c*light,1.);
+        if(light<1.){
+          vec2 fromLamp=(p-vec2(.20,.53))*vec2(1.77778,1.);
+          float distance=length(fromLamp*vec2(.77,1.18));
+          float exposure=smoothstep(distance-.21,distance+.21,mix(-.23,1.68,light));
+          c*=exposure;
+        }
+        gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`});
   const screen=new T.Scene(),quad=new T.Mesh(new T.PlaneGeometry(2,2),composite),cam=new T.Camera();
@@ -60,7 +66,12 @@ function createSecondVerse(T,renderer,timeline){
   // song time during the overlap so doors, hands and wheels keep moving.
   const edits=[{to:2,mode:1,lead:.10,tail:.23},{to:4,mode:2,lead:.12,tail:.24},
     {to:6,mode:3,lead:.067,tail:.083},{to:7,mode:4,lead:.10,tail:.18}];
-  return {draw(t,w,h){
+  function chipPlate(t,w,h){
+    if(frame.width!==w||frame.height!==h)frame.setSize(w,h);
+    paint(frame,7,t);
+    return frame.texture;
+  }
+  return {chipPlate,draw(t,w,h){
     if(frame.width!==w||frame.height!==h){frame.setSize(w,h);last.setSize(w,h);}
     let i=cues.length-1;while(i>0&&t<cues[i].start)i--;
     if(i<2){book??=createTransportNotebook(T,art,cues,renderer);book.prepare(false);}
@@ -75,7 +86,7 @@ function createSecondVerse(T,renderer,timeline){
     paint(frame,i,t);
     uniforms.cut.value=fade;uniforms.mode.value=edit?.mode||0;
     uniforms.grid.value.set(i===5?art.ease(art.phase(t,cues[5].start,cues[5].hits[2][1])):0,edit?.to===6?1:0);
-    uniforms.light.value=art.ease(art.phase(t,range.start,range.start+.27))*(1-art.ease(art.phase(t,range.end-.28,range.end)));
+    uniforms.light.value=art.ease(art.phase(t,range.start,range.start+.43));
     renderer.setRenderTarget(null);renderer.render(screen,cam);
   },dispose(){bench?.dispose();book?.dispose();workshop?.dispose();frame.dispose();last.dispose();composite.dispose();quad.geometry.dispose();}};
 }

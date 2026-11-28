@@ -45,6 +45,12 @@ function createDraftingShots(a,cues) {
       float echo=length(p-mix(vec2(-96.+clock*13.,-74.+11.*sin(clock*2.)),vec2(-755.,205.),pass));
       float wave=abs(echo-mod(clock*64.,80.));
       float mark=exp(-echo*.10)+.46*exp(-wave*.53)*(1.-smoothstep(10.,80.,echo));
+      for(int i=0;i<4;i++){
+        float a=float(i)*1.65-.5;vec2 target=vec2(cos(a),sin(a))*(135.+float(i)*36.);
+        float since=mod(sweepAngle-a+12.56637,6.2831853);
+        float d=length(p-target);
+        mark+=exp(-since*1.85)*(.86*exp(-d*.31)+.32*exp(-abs(d-6.-since*16.)*.5));
+      }
       float alpha=clamp(.23*rings*step(r,338.)+.13*spokes+fan*.52+mark*(.42+spark*.55),0.,1.);
       gl_FragColor=vec4(mix(vec3(.16,.66,.51),vec3(.76,1.,.57),smoothstep(.22,.85,mark)),alpha);
       /* output */
@@ -88,10 +94,14 @@ function createDraftingShots(a,cues) {
       float dots=(1.-smoothstep(5.,6.5,sampleD))*step(i,run);
       vec2 cursor=mix(vec2(230.+1130.*run,trajectory(run)),vec2(672.,486.),handoff);
       cursor.y-=110.*sin(3.14159*handoff);
+      // Drop the newest four measured ordinates to their time-axis ticks.
+      float tick=floor(x*24.+.5)/24.,age=run-tick;
+      float guide=(1.-smoothstep(1.,2.8,abs(p.x-230.-1130.*tick)))*step(trajectory(tick),p.y)*step(p.y,621.);
+      guide*=step(0.,age)*(1.-smoothstep(.01,.18,age))*smoothstep(.27,.48,fract(p.y/13.))*(1.-handoff);
       float ball=length(p-cursor);
       vec3 col=mix(vec3(.10,.35,.38),vec3(.91,.26,.14),step(ball,13.));
       col=mix(col,vec3(1.,.80,.39),step(ball,7.));
-      gl_FragColor=vec4(col,max(max(trail,dots),1.-smoothstep(13.,15.,ball)));
+      gl_FragColor=vec4(col,max(max(trail,dots),max(.71*guide,1.-smoothstep(13.,15.,ball))));
       /* output */
     }`,true),800,450,2);
   const registerCanvas=document.createElement('canvas');
@@ -157,6 +167,12 @@ function createDraftingShots(a,cues) {
       col+=vec3(.011,.026,.024)*(1.-smoothstep(.005,.032,min(cell.x,cell.y)));
       float reticle=abs(length(p-pts[0]*aspect)-.020);
       col+=vec3(.17,.43,.33)*(1.-smoothstep(.001,.003,reticle))*(1.-smoothstep(0.,.55,progress));
+      // Acquisition gate on the pickup, then orthogonal guides through the live nib.
+      vec2 delta=abs(p-tip*aspect);
+      float gate=max(delta.x,delta.y);
+      float corners=(1.-smoothstep(.001,.003,abs(gate-.037)))*smoothstep(.020,.024,min(delta.x,delta.y));
+      float axes=(1.-smoothstep(.0005,.0019,min(delta.x,delta.y)))*smoothstep(.024,.039,gate)*(1.-smoothstep(.09,.14,gate));
+      col+=vec3(.39,.71,.38)*(corners*(.8-.37*contact)+contact*axes*.65);
       for(int i=0;i<5;i++){
         float k=clamp(progress-float(i),0.,1.);vec2 a=pts[i]*aspect,b=pts[i+1]*aspect;
         float d=seg(p,a,mix(a,b,max(.00001,k)));

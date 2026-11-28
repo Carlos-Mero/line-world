@@ -183,6 +183,15 @@ function createRapExhibit(k,art,cues,renderer){
     const a=ctx.createRadialGradient(64,64,0,64,64,63);a.addColorStop(0,'rgba(86,62,53,.57)');a.addColorStop(.55,'rgba(113,84,56,.25)');a.addColorStop(1,'rgba(118,91,64,0)');ctx.fillStyle=a;ctx.fillRect(0,0,128,128);
   }));
   const contact=k.mesh(turn,keep(new T.PlaneGeometry(1.50,.79)),keep(new T.MeshBasicMaterial({map:shade,transparent:true,depthWrite:false})),-.17,-.013,0);contact.rotation.x=-Math.PI/2;
+  // Three enamel test domes are lit by the same moving key and environment
+  // as the wing. Only the microfacet roughness changes along this brass rail.
+  const swatches=[];
+  for(let j=0;j<3;j++){
+    const x=.34+j*.28,z=1.26-.065*j;
+    cyl(stage,x,.704,z,.116,.047,1,c.gold,24);
+    const finish=keep(new T.MeshStandardMaterial({color:0xcfa16a,metalness:.91,roughness:.14+.30*j}));
+    swatches.push(orb(stage,x,.742,z,.098,.080,.098,finish));
+  }
   const plaque=sign(stage,1.39,.42,.95,.74,.19,'PBR','MATERIAL ATELIER');plaque.rotation.y=.48;
   rod(stage,[1.39,.10,.91],[1.39,.46,.91],.022,c.gold);
 
@@ -237,6 +246,7 @@ function createRapExhibit(k,art,cues,renderer){
     const glint=art.ease(art.phase(t,b.hits[0][1],b.hits[3][1])),polish=art.ease(art.phase(t,b.hits[3][1],b.hits[9][1]));
     bird.vanes[1].metalness=.43+.54*glint;bird.vanes[1].roughness=.44-.26*polish;
     bird.vanes[0].roughness=.23+.58*polish;
+    swatches.forEach((sample,j)=>{sample.position.y=.744+.046*Math.sin(Math.PI*art.phase(t,b.hits[j+2][1],b.hits[j+4][1]));});
     key.position.set(-3+4.1*polish,5.4,4.0-2*polish);
     turn.updateWorldMatrix(true,true);pinWorld.set(.032,.048,.25);bird.wings[1].localToWorld(pinWorld);
     eye.set(2.1-.72*open,2.35-.13*open,6.85-1.67*open);

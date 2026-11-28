@@ -181,7 +181,11 @@ function createChorusFilm(T,renderer,timeline) {
         vec2 centre=floor(.5*(res-strokeWidth)+.5)+.5*strokeWidth;
         vec2 q=abs(gl_FragCoord.xy-centre)-vec2(inkWidth,inkHeight)*res.y;
         float graph=dotOpacity*strokeCoverage(abs(max(q.x,q.y)));
-        frag=vec4(mix(vec3(1.),ink,graph)*fade,1.);return;
+        // Fresh graphite at the two tips stays inside the same square nib footprint.
+        float tip=1.-smoothstep(strokeWidth*.5,strokeWidth*2.,abs(q.x));
+        float edgeFresh=1.-smoothstep(strokeWidth,strokeWidth*2.5,abs(q.y));
+        vec3 pencil=mix(ink,vec3(.12,.14,.16),.65*max(tip*smoothstep(.001,.03,inkWidth),edgeFresh*smoothstep(.001,.03,inkHeight)));
+        frag=vec4(mix(vec3(1.),pencil,graph)*fade,1.);return;
       }
       vec3 forward=normalize(aim-eye),right=normalize(cross(forward,vec3(0,1,0))),up=cross(right,forward);
       vec3 rd=normalize(forward+(right*screen.x+up*screen.y)*(2.*lens));
@@ -206,7 +210,12 @@ function createChorusFilm(T,renderer,timeline) {
         vec2 pixel=sqrt(du*du+dv*dv)*(2.*lens*h.t/res.y)*dot(rd,forward);
         float edge=edgeInk(uvFace,pixel,.005);
         if(h.growth<0.)edge=edgeInk(uvFace*4.,pixel*4.,.008)*.54;
-        float chalk=.956+.029*h.n.y-.022*h.n.x+.032*h.n.z;
+        float chalk=.931+.058*h.n.y-.055*h.n.x+.036*h.n.z;
+        // A short visibility ray separates overhangs, reveals and footings in the unpainted model.
+        if(mode==2 && colour<.999 && front>8.){
+          Hit blocker=trace(p+h.n*.012,normalize(vec3(-.39,.86,.34)),false);
+          chalk-=.18*(1.-smoothstep(.05,4.7,blocker.t))*smoothstep(8.,34.,front);
+        }
         seed=mode==1||all(equal(h.cell,ivec3(floor(-low))));
         seedPaper=chalk;
         float closeUp=1.-smoothstep(7.,29.,h.t);
@@ -240,7 +249,9 @@ function createChorusFilm(T,renderer,timeline) {
     u.dotOpacity.value=ramp(t,dot-.16,dot+.01);
     // The projected square has exactly the size of the physical cube's front face.
     const initialDistance=3.95,half=.5/(2*(initialDistance-.5)*.31529879);
-    u.inkWidth.value=half*reach;u.inkHeight.value=half*ramp(t,plane,flat+.12);
+    // The nib first accelerates, then settles at the two corners on the held vowel.
+    const settle=reach+(Math.sin(reach*Math.PI*2)*.038);
+    u.inkWidth.value=half*settle;u.inkHeight.value=half*ramp(t,plane,flat+.12);
     u.mode.value=t<turn?0:t<growth?1:2;
     const turnAmount=ramp(t,turn,space+.12);
     // Six pixels for the flat drawing and four for its turned edges at 1080p.
@@ -252,7 +263,8 @@ function createChorusFilm(T,renderer,timeline) {
     // An exponential dolly lets the first neighbouring cubes read at their own
     // scale before the camera clears the whole island chain.
     const distance=initialDistance*Math.exp(2.89*pull+.042*hold);
-    const angle=.55*turnAmount-.39*pull+.34*hold;
+    const cadence=ramp(t,cues[5].start-first.start,last+.08);
+    const angle=.55*turnAmount-.39*pull+.34*hold+.035*cadence;
     const tilt=.32*turnAmount+.039*pull-.052*hold;
     aim.set(.80*pull,.18*pull,-1.4*pull);
     eye.set(aim.x+distance*Math.sin(angle)*Math.cos(tilt),aim.y+distance*Math.sin(tilt),

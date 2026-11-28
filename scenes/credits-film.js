@@ -30,20 +30,24 @@ function createCreditsScore(timeline){
     {beat:18,rows:[['灯光设计 · 光线追踪',staff],['特效合成 · 剪辑',staff]]},
     {beat:22,director:true,rows:[['导演','晚星']]}
   ].map(card=>({...card,at:beats[card.beat]}));
-  return {start,end:timeline.duration,beats,takes,cards,room:beats[24],settled:beats[27],title:beats[28]};
+  return {start,end:timeline.duration,waveform:timeline.waveform,beats,takes,cards,room:beats[24],settled:beats[27],title:beats[28]};
 }
 
 function createCreditsFilm(T,renderer,score){
   const {takes,beats}=score,linear=T.MathUtils.lerp,clamp=T.MathUtils.clamp,smooth=T.MathUtils.smoothstep;
   let front,back,width=0,height=0;
-  const u={picture:{value:null},outgoing:{value:null},resolution:{value:new T.Vector2()},travel:{value:0},moving:{value:0},
+  // A variable-area soundtrack along the film edge uses the measured song envelope.
+  const density=Uint8Array.from(score.waveform,a=>Math.round(255*a/100));
+  const track=new T.DataTexture(density,density.length,1,T.RedFormat);
+  track.minFilter=track.magFilter=T.LinearFilter;track.needsUpdate=true;
+  const u={track:{value:track},head:{value:0},picture:{value:null},outgoing:{value:null},resolution:{value:new T.Vector2()},travel:{value:0},moving:{value:0},
     mount:{value:0},night:{value:0},phase:{value:0},distance:{value:0},seconds:{value:0},accent:{value:new T.Color()}};
   const scene=new T.Scene(),camera=new T.Camera();
   const material=new T.ShaderMaterial({uniforms:u,depthWrite:false,depthTest:false,
     vertexShader:'varying vec2 p;void main(){p=uv;gl_Position=vec4(position.xy,0.,1.);}',
     // Both textures come directly from the display framebuffer, including each
     // scene's own colour transform. Compose in those display-referred values.
-    fragmentShader:`varying vec2 p;uniform sampler2D picture,outgoing;uniform vec2 resolution;
+    fragmentShader:`varying vec2 p;uniform sampler2D picture,outgoing,track;uniform float head;uniform vec2 resolution;
       uniform float travel,moving,mount,night,phase,distance,seconds;uniform vec3 accent;
       float hash(vec2 v){return fract(52.9829189*fract(dot(v,vec2(.06711056,.00583715))));}
       float box(vec2 q,vec2 b,float r){vec2 d=abs(q)-b+r;return length(max(d,0.))+min(max(d.x,d.y),0.)-r;}
@@ -84,6 +88,11 @@ function createCreditsFilm(T,renderer,score){
         film+=trim*mix(vec3(.33,.36,.30),accent,.32);
         float ticks=step(.91,fract((q.x-travel-distance)*40.))*(1.-smoothstep(.001,.003,abs(abs(q.y-.5)-.57)));
         film+=ticks*accent*.42;
+        float amplitude=texture2D(track,vec2(clamp(head+(q.x-travel-.5)*.12,0.,1.),.5)).r;
+        float stripe=abs(q.y+.025),width=.0012+.0068*amplitude;
+        float trackInk=1.-smoothstep(width,width+fwidth(q.y),stripe);
+        film=mix(film,vec3(.86,.72,.47),.58*trackInk);
+        film+=vec3(.09,.11,.09)*(1.-smoothstep(.001,.003,abs(stripe-.014)));
         vec3 frame=mix(base,film,rail);
         float pad=.011*gate;
         float x=q.x-travel;
@@ -114,7 +123,8 @@ function createCreditsFilm(T,renderer,score){
   }
   function sourceTime(index,t){
     const shot=takes[index],next=takes[index+1]?.cut??score.room;
-    return linear(shot.head,shot.tail,clamp((t-shot.cut)/(next-shot.cut),0,1));
+    const f=clamp((t-shot.cut)/(next-shot.cut),0,1);
+    return linear(shot.head,shot.tail,index===0?f*f*(2-f):f);
   }
   function draw(t,w,h,paint,room){
     resize(w,h);
@@ -146,11 +156,12 @@ function createCreditsFilm(T,renderer,score){
       paint(source);
       if(change>=0&&t<takes[index].cut)source=sourceTime(index-1,t);
     }
+    u.head.value=source/score.end;
     renderer.copyFramebufferToTexture(front);
     renderer.setRenderTarget(null);renderer.render(scene,camera);
     return {source};
   }
-  return {draw,dispose(){front?.dispose();back?.dispose();quad.geometry.dispose();material.dispose();}};
+  return {draw,dispose(){track.dispose();front?.dispose();back?.dispose();quad.geometry.dispose();material.dispose();}};
 }
 
 // The credits use the media clock too, so paused frames and the encoder get

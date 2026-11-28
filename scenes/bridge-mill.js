@@ -93,6 +93,17 @@ function createBridgeMill(T,art){
     box(g,0,1.395,.585,.30,.044,.085,mat.wood);
     for(let j=0;j<3;j++)box(g,0,.035+j*.052,.88-j*.072,.38,.065,.16,mat.cliff);
   }
+  const mast=group(island,-1.52,.06,.12);
+  cyl(mast,0,.63,0,.047,.028,1.27,mat.wood,10);
+  cyl(mast,0,.08,0,.18,.15,.16,mat.cliff,12);
+  const cups=group(mast,0,1.29,0);
+  for(let j=0;j<3;j++){
+    const a=j*2*Math.PI/3,x=.29*Math.cos(a),z=.29*Math.sin(a);
+    rod(cups,[0,0,0],[x,0,z],.017,mat.sea,6);
+    const cup=mesh(cups,keep(new T.SphereGeometry(.105,12,8,0,Math.PI)),mat.ochre,x,0,z);
+    cup.rotation.y=-a;
+  }
+  orb(cups,0,.028,0,.06,.052,.06,mat.brick);
   const hub=group(mill,0,2.19,.73),rotor=group(hub);
   for(let j=0;j<4;j++){
     const arm=group(rotor);arm.rotation.z=j*Math.PI/2;
@@ -160,7 +171,7 @@ function createBridgeMill(T,art){
     rod(distance,[x-.30,-.47,-3.92],[x-.30,-.2,-3.92],.022,mat.wood,5);
   }
   batchLabGeometry(T,rotor);beds.forEach(bed=>{batchLabGeometry(T,bed);bed.matrixAutoUpdate=false;});
-  batchLabGeometry(T,island,[rotor,blooms]);batchLabGeometry(T,distance);
+  batchLabGeometry(T,cups);batchLabGeometry(T,island,[rotor,blooms,cups]);batchLabGeometry(T,distance);
   // This miniature has two-sided paper sails. Let the sails, tower and trees
   // shadow the meadow, including in the calibrated colour photographs.
   island.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
@@ -190,7 +201,7 @@ function createBridgeMill(T,art){
   const sky=mesh(scene,keep(new T.SphereGeometry(62,50,25)),skyMat);sky.renderOrder=-20;sky.frustumCulled=false;
   return {scene,island,mill,rotor,blooms,distance,sky,skyU,mat,group,mesh,box,orb,cyl,rod,ring,surface,keep,
     pose(angle,bloom=1,cloud=1,windAge=0){
-      rotor.rotation.z=angle;skyU.cloud.value=cloud;
+      cups.rotation.y=2.8*angle;rotor.rotation.z=angle;skyU.cloud.value=cloud;
       beds.forEach((bed,j)=>{
         const growth=T.MathUtils.smoothstep(bloom,.1*j,.60+.1*j);
         const wind=Math.max(0,windAge-.080*j),bend=(1-Math.exp(-4*wind))*(.22+.18*Math.sin(5*wind));
