@@ -45,7 +45,8 @@ h2{margin:0;font-size:16px;letter-spacing:.005em;line-height:1.35}
 .mv-backdrop[hidden],.mv-backdrop [hidden]{display:none}
 .stage:has(.caption:not(:empty):not([hidden])) .mv-backdrop:not([data-garden],[data-finale],[data-outro])::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 44% 29% at 16% 86%,#18293755,transparent)}
 .caption{position:absolute;left:6.3%;bottom:9.5%;max-width:88%;pointer-events:none;--hot:#ffa4de;--halo:#981f90;--spark:#83f6f5;--beat:0}
-.mv-backdrop:is([data-rap],[data-bridge])::after,.mv-backdrop:is([data-garden],[data-rap],[data-bridge],[data-finale],[data-outro])+.caption{opacity:var(--scene-caption-opacity,1)}
+.mv-backdrop:is([data-rap],[data-bridge])::after{opacity:var(--scene-caption-opacity,1)}
+.mv-backdrop:is([data-garden],[data-rap],[data-bridge],[data-finale],[data-outro])+.caption{opacity:clamp(0,calc(12 * var(--scene-caption-opacity,1)),1)}
 .mv-backdrop:not([hidden])+.caption .syllable{-webkit-text-stroke:.073em #33404e;paint-order:stroke fill}
 .mv-backdrop[data-garden]+.caption .syllable{-webkit-text-stroke:.084em #473b50;paint-order:stroke fill}
 .caption:empty,.caption[hidden]{display:none}

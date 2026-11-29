@@ -1,6 +1,6 @@
 'use strict';
 
-const { beats, bpm, cues, sections, waveform, duration } = MV_TIMELINE;
+const { beats, bpm, sections, waveform, duration } = MV_TIMELINE;
 const $ = id => document.getElementById(id);
 const audio = $('audio');
 const frameMode = new URLSearchParams(location.search).has('render-frame');
@@ -27,6 +27,33 @@ function lastAt(list, time, start) {
   }
   return lo - 1;
 }
+
+// The picture edits retain their recorded timecodes. Subtitles use the
+// consonant attacks, with up to half a beat to read a line during a rest.
+function createLyricCues(score) {
+  const result = score.map(cue => {
+    const hits = cue.hits.map(([pos, t]) => [pos, cue.vocalOnsets?.[pos] ?? t]);
+    const start = hits[0][1];
+    const i = lastAt(beats, start, t => t);
+    const beat = i < 0 || i + 1 >= beats.length ? cue.beat :
+      i + 1 + (start - beats[i]) / (beats[i + 1] - beats[i]);
+    return {...cue, hits, start, beat};
+  });
+  for (const [i, cue] of result.entries()) {
+    const prev = result[i - 1];
+    const legato = prev && score[i - 1].end === score[i].start;
+    const freeFrom = legato ? (prev.vocalRelease ?? cue.start) : (prev?.end ?? 0);
+    cue.showFrom = Math.min(cue.start, Math.max(cue.start - 30 / bpm, freeFrom));
+    const section = sections[cue.section];
+    if (prev && prev.section !== cue.section &&
+        (sections[prev.section].en === 'Reprise' || ['Chorus', 'Final Chorus'].includes(section.en))) {
+      cue.showFrom = Math.max(cue.showFrom, Math.min(cue.start, section.start));
+    }
+    if (legato) prev.end = cue.showFrom;
+  }
+  return result;
+}
+const cues = createLyricCues(MV_TIMELINE.cues);
 
 let preview = true;
 let captionsOn = true;
@@ -238,7 +265,14 @@ function paintDot(index, hit, time) {
     style.setProperty('--dot-color', dot.color);
     lastDot = dot;
   }
-  const strength = Math.sin(Math.PI * (position - slot));
+  const phase = position - slot;
+  // A held note can last several beats. Its first accent should land on
+  // the attack even when the first particle has a long lifetime.
+  const rise = Math.min(.30, .035 * dots.length / (end - start));
+  const initial = slot === 0 ? .55 : 0;
+  const strength = reduceMotion.matches ? 1 : phase < rise
+    ? initial + (1 - initial) * phase / rise
+    : .5 + .5 * Math.cos(Math.PI * (phase - rise) / (1 - rise));
   style.setProperty('--dot-opacity', (0.74 * strength).toFixed(3));
   style.setProperty('--dot-scale', (0.65 + 0.35 * strength).toFixed(3));
 }
@@ -257,8 +291,11 @@ function paintCaption(index, time, beat) {
   }
   if (current >= 0) paintDot(index, current, time);
   const moving = !preview && !reduceMotion.matches;
-  const entry = moving ? clamp((time - cue.start) / 0.15, 0, 1) : 1;
-  const tail = moving ? clamp((cue.end - time) / 0.09, 0, 1) : 1;
+  const entrySpan = Math.min(.15, cue.start - cue.showFrom);
+  const entry = moving && entrySpan > 0 ? clamp((time - cue.showFrom) / entrySpan, 0, 1) : 1;
+  const tailSpan = cues[index + 1]?.showFrom === cue.end ? 0 :
+    Math.min(.09, Math.max(0, cue.end - cue.hits.at(-1)[1] - .10));
+  const tail = moving && tailSpan > 0 ? clamp((cue.end - time) / tailSpan, 0, 1) : 1;
   // The media clock drives the motion even after a seek or a pause.
   introMotion.style.transform = 'translate(' + (-0.95 * (1-entry)**2) + 'cqw,' + (0.6 * (1-entry)**2) + 'cqw)';
   introMotion.style.opacity = String(Math.min(.7 + .3 * entry, tail));
@@ -268,11 +305,11 @@ function paintCaption(index, time, beat) {
 
 function drawStage(time) {
   backdrop.draw(time);
-  const before = lastAt(cues, time, c => c.start);
+  const before = lastAt(cues, time, c => c.showFrom);
   const index = before >= 0 && time < cues[before].end ? before : -1;
   const beat = lastAt(beats, time, b => b);
   paintCaption(index, time, beat);
-  return {index, beat};
+  return {index: index >= 0 && time >= cues[index].start ? index : -1, beat};
 }
 
 function render() {
@@ -478,8 +515,23 @@ if (frameMode) {
       const bridge = bridgeRange(MV_TIMELINE);
       const finale = finaleRange(MV_TIMELINE);
       const outro = outroRange(MV_TIMELINE);
-      return {creditsStart:outro.end, credits:duration-outro.end, outroStart:outro.leadIn, outro:outro.end-outro.leadIn, finaleStart:finale.start, finale:finale.end-finale.start, bridgeStart:bridge.start, bridge:bridge.end-bridge.start, rapStart:rap.start, rap:rap.end-rap.start, verse2Start: secondVerse.start, verse2: secondVerse.end-secondVerse.start, chorusStart: chorus.start, chorus: chorus.end - chorus.start, full: duration, intro: sections[1].start, opening: sections[2].start, device: backdrop.device,
-        audio: audio.getAttribute('src')};
+      // A sung pickup can precede the picture cut. Adjacent export ranges
+      // share that earlier boundary so the first syllable is included in full.
+      const boundaries = new Map(sections.map((s, i) => {
+        const first = cues.find(c => c.section === i);
+        return [s.start, Math.min(s.start, first?.start ?? s.start)];
+      }));
+      const ranges = {full:[0,duration], intro:[0,sections[1].start], opening:[0,sections[2].start],
+        chorus:[chorus.start,chorus.end], verse2:[secondVerse.start,secondVerse.end], rap:[rap.start,rap.end],
+        bridge:[bridge.start,bridge.end], finale:[finale.start,finale.end], outro:[outro.leadIn,outro.end],
+        credits:[outro.end,duration]};
+      const meta = {device:backdrop.device, audio:audio.getAttribute('src')};
+      for (const [name, [a, b]] of Object.entries(ranges)) {
+        const start = boundaries.get(a) ?? a;
+        meta[name + 'Start'] = start;
+        meta[name] = (boundaries.get(b) ?? b) - start;
+      }
+      return meta;
     },
     frame: time => { drawStage(time); }
   };

@@ -292,7 +292,9 @@ function createChorusFilm(T,renderer,timeline) {
       ? lines.update(camera,h,u.seedDepth.value,Math.min(u.front.value*.17,6.8)) : 0;
     breeze.visible=t>=colour-.06&&u.fade.value>0;
     renderer.setRenderTarget(null);renderer.render(scene,camera);
-    return u.fade.value;
+    // The picture opens slowly from black. Give the singer the very next
+    // frame for the opening word, and close the captions on the final blackout.
+    return ramp(t,0,1/30)*(1-ramp(t,end-.15,end-.11));
   }
   return {draw,dispose(){
     breeze.geometry.dispose();breeze.material.dispose();quad.geometry.dispose();material.dispose();
